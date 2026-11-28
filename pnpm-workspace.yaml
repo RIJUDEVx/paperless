@@ -22,8 +22,8 @@ allowBuilds:
 catalog:
   # ── Runtime ──
   "@base-ui/react": ^1.9.0
-  "@better-auth/core": 1.7.22
-  "@better-auth/drizzle-adapter": 1.7.22
+  "@better-auth/core": 1.7.28
+  "@better-auth/drizzle-adapter": 1.7.28
   "@ai-sdk/anthropic": ^4.0.111
   "@ai-sdk/valibot": ^3.0.85
   "@hono/node-server": ^2.1.11
@@ -41,7 +41,7 @@ catalog:
   "@tanstack/react-router": ^1.170.46
   "@tanstack/react-start": ^1.169.5
   "@varlock/vite-integration": 1.5.6
-  better-auth: 1.7.22
+  better-auth: 1.7.28
   class-variance-authority: ^0.7.1
   cn: ^0.5.2
   drizzle-orm: 1.0.0-rc.5
@@ -78,9 +78,9 @@ catalog:
 
   # ── Lint and format (versions from selegic-core's devex-build catalog) ──
   "@interfere/landmines": 0.3.2
-  lefthook: 2.2.2
-  oxfmt: 0.79.0
-  oxlint: 1.94.0
+  lefthook: 2.2.3
+  oxfmt: 0.80.0
+  oxlint: 1.95.0
   oxlint-plugin-react-doctor: 0.9.23
   oxlint-tsgolint: 7.0.2008
   ultracite: 8.3.1
@@ -93,7 +93,7 @@ catalog:
   "@testing-library/dom": ^10.4.2
   "@testing-library/react": ^16.3.3
   jsdom: ^31.0.0
-  vitest: 5.1.1
+  vitest: 5.1.2
 
 minimumReleaseAgeExclude:
   - "@ai-sdk/anthropic@4.0.111"
