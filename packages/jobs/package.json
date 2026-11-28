@@ -1,0 +1,34 @@
+{
+  "name": "@paperless/jobs",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "lint": "ultracite check",
+    "fix": "ultracite fix",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
+  },
+  "dependencies": {
+    "@paperless/db": "workspace:*",
+    "@paperless/extraction": "workspace:*",
+    "bullmq": "catalog:",
+    "drizzle-orm": "catalog:",
+    "ioredis": "catalog:",
+    "valibot": "catalog:"
+  },
+  "devDependencies": {
+    "@paperless/config": "workspace:*",
+    "@paperless/testkit": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "ioredis": "catalog:"
+  }
+}
