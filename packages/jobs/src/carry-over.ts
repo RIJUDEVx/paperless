@@ -90,7 +90,7 @@ export async function carryReviews(
 		.selectDistinctOn([review.valueId])
 		.from(review)
 		.where(inArray(review.valueId, previousIds))
-		.orderBy(review.valueId, desc(review.createdAt));
+		.orderBy(review.valueId, desc(review.createdAt), desc(review.id));
 
 	const byValue = new Map(latest.map((each) => [each.valueId, each]));
 

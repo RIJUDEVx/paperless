@@ -237,7 +237,7 @@ export function createReadModel(db: Database) {
 			.selectDistinctOn([review.valueId])
 			.from(review)
 			.where(inArray(review.valueId, allIds))
-			.orderBy(review.valueId, desc(review.createdAt));
+			.orderBy(review.valueId, desc(review.createdAt), desc(review.id));
 
 		const reviews = new Map(latest.map((each) => [each.valueId, each]));
 		const previous = new Map(previousRows.map((row) => [row.id, row]));
@@ -360,6 +360,31 @@ export function createReadModel(db: Database) {
 
 			const values = version.status === "extracted" ? await valuesOf([versionId]) : [];
 
+			// Every review, oldest first: the latest is the value's current one (R20).
+			const allReviews =
+				values.length === 0
+					? []
+					: await db
+							.select()
+							.from(review)
+							.where(
+								inArray(
+									review.valueId,
+									values.map((each) => each.row.id),
+								),
+							)
+							.orderBy(asc(review.createdAt), asc(review.id));
+
+			const historyOf = new Map<string, ReviewView[]>();
+
+			for (const one of allReviews) {
+				const view = toReviewView(one);
+
+				if (view !== null) {
+					historyOf.set(one.valueId, [...(historyOf.get(one.valueId) ?? []), view]);
+				}
+			}
+
 			return {
 				id: version.id,
 				documentId: version.documentId,
@@ -369,7 +394,10 @@ export function createReadModel(db: Database) {
 				failureReason: version.failureReason,
 				action: actionFor(version.status, version.failureKind),
 				parsedText: version.parsedText,
-				values: values.map((each) => toValueView(each)),
+				values: values.map((each) => ({
+					...toValueView(each),
+					history: historyOf.get(each.row.id) ?? [],
+				})),
 				progress: progressOf(values),
 				attempts: attempts.map((attempt) => ({
 					...attempt,

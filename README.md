@@ -16,7 +16,7 @@ That one command starts Postgres, Redis, the AI emulator, the server, the worker
 2. The three seeded documents reach `extracted` within seconds. Open the **market report**: every value sits beside its evidence, and `median_household_income` is a gap of class **absent**, because the report never states it.
 3. Upload one of the PDFs in `fixtures/documents/` with its document type, e.g. the revised invoice `invoice-001.v2.pdf`. The page shows the extraction status and the current step live. The emulator only knows the sample documents; any other PDF needs `ANTHROPIC_API_KEY` (below), or it fails visibly as an LLM error.
 4. Review: **Approve** each value of the invoice you uploaded, or **Correct** one with a value and a note.
-5. Upload a revision: on the same page, choose `invoice-001.v2.pdf` under **New version**. After extraction, exactly the due date and the total wait for review, each beside its previous value and review. The other three show **carried over**.
+5. Upload a new version: on the same page, choose `invoice-001.v2.pdf` under **New version**. After extraction, exactly the due date and the total wait for review, each beside its previous value and review. The other three show **carried over**.
 6. Try a crash: start an upload, then run `docker compose restart worker`. The page shows **Resume ▶**. Press it, and extraction continues without parsing the PDF again.
 
 **Real LLM.** By default the worker talks to the [`emulate`](https://emulate.dev/docs/ai) AI emulator, which answers with scripted replies for the sample documents. To use the real Anthropic API instead, run `ANTHROPIC_API_KEY=sk-... docker compose up`. Each version shows the provider and model that extracted it.

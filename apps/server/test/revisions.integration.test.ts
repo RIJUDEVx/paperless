@@ -139,9 +139,13 @@ describe("a revised version", () => {
 
 		const first = await response.json();
 
+		const dueDate = first.values.find((each) => each.field === "due_date");
+
 		expect(first.parsedText).toContain("Total Due:");
 		expect(first.parsedText).not.toContain("REVISED");
 		expect(first.progress).toMatchObject({ approved: 4, corrected: 1, pending: 0 });
+		expect(dueDate).toMatchObject({ value: "2025-10-14", status: "approved" });
+		expect(dueDate?.history).toHaveLength(1);
 	});
 
 	it("refuses a review of a value from an earlier version", async () => {

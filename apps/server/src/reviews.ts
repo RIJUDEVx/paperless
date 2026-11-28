@@ -1,6 +1,6 @@
 import type { Database } from "@paperless/db";
-import { documentVersion, review, value } from "@paperless/db/domain";
-import { desc, eq } from "drizzle-orm";
+import { document, documentVersion, review, value } from "@paperless/db/domain";
+import { desc, eq, sql } from "drizzle-orm";
 import * as v from "valibot";
 
 // A reviewer's verdict on a value (GLOSSARY.md "Review"): an approval, or a correction
@@ -49,6 +49,10 @@ export function createReviews(db: Database) {
 					return { ok: false, reason: "missing" } as const;
 				}
 
+				// The same lock createVersion takes, so no new version can commit between this
+				// check and the insert below.
+				await tx.select({ id: document.id }).from(document).where(eq(document.id, target.documentId)).for("update");
+
 				const [latest] = await tx
 					.select({ number: documentVersion.number })
 					.from(documentVersion)
@@ -68,6 +72,11 @@ export function createReviews(db: Database) {
 					reviewerId: reviewer.id,
 					reviewerName: reviewer.name,
 				});
+				// Progress changed: the SSE fallback and other tabs notice through updated_at.
+				await tx
+					.update(documentVersion)
+					.set({ updatedAt: sql`now()` })
+					.where(eq(documentVersion.id, target.versionId));
 
 				return { ok: true, documentId: target.documentId, versionId: target.versionId } as const;
 			});
