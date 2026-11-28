@@ -1,6 +1,6 @@
 import type { ExtractionStatus, FailureKind } from "@paperless/db/domain";
 import type { GapClass } from "@paperless/extraction";
-// The shapes the API returns (docs/plan/slice-1.md §4).
+// The shapes the API returns.
 
 import type { ValueView } from "#/value-views.ts";
 

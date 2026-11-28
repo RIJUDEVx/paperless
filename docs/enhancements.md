@@ -1,6 +1,6 @@
 # Enhancements beyond the brief
 
-The core requirements live in [`docs/plan/slice-1.md`](./plan/slice-1.md) §1 (R1–R34). Everything here goes beyond what the brief asks for. Core work comes first: if time runs short, these get cut before any R-row does.
+The core requirements are the brief's (R1–R34). Everything here goes beyond what the brief asks for. Core work comes first: if time runs short, these get cut before any R-row does.
 
 ## Built in slice 1 (decided, beyond the brief's minimum)
 

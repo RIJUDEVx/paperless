@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting this. Search the existing issues first. Security problems go to the private advisory form linked on the issue chooser, not here.
+        Thanks for reporting this. Search the existing issues first.
   - type: textarea
     id: summary
     attributes:
