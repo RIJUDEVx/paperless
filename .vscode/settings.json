@@ -1,0 +1,92 @@
+{
+	// Adapted from selegic-core's .vscode/settings.json.
+	"files.eol": "\n",
+
+	// TypeScript: the workspace version through tsgo.
+	"js/ts.experimental.useTsgo": true,
+	"js/ts.tsdk.path": "node_modules/typescript/lib",
+	"js/ts.tsdk.promptToUseWorkspaceVersion": true,
+	"js/ts.preferences.importModuleSpecifier": "non-relative",
+	"js/ts.preferences.importModuleSpecifierEnding": "minimal",
+	"js/ts.updateImportsOnFileMove.enabled": "always",
+	"js/ts.preferGoToSourceDefinition": true,
+
+	// Add back TypeScript IntelliSense autocomplete: https://github.com/microsoft/vscode/issues/315373#issuecomment-4499000535
+	"editor.quickSuggestions": {
+		"other": "on",
+		"comments": "off",
+		"strings": "off"
+	},
+
+	"terminal.integrated.suggest.enabled": true,
+	"terminal.integrated.shellIntegration.enabled": true,
+
+	// Oxc (oxlint + oxfmt) formats and fixes everything it understands.
+	"css.lint.unknownAtRules": "ignore",
+	"editor.defaultFormatter": "oxc.oxc-vscode",
+	"editor.formatOnSave": true,
+	"editor.formatOnPaste": true,
+	"editor.codeActionsOnSave": {
+		"source.fixAll.oxc": "explicit"
+	},
+	"emmet.showExpandedAbbreviation": "never",
+	"[typescript]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+	"[typescriptreact]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+	"[javascript]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+	"[json]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+	"[jsonc]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+	"[css]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+	"[yaml]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+	"[dockerfile]": { "editor.defaultFormatter": "docker.docker" },
+
+	"files.exclude": {
+		".agents": true,
+		".claude": true,
+		"**/.evlog": true,
+		"**/.nitro": true,
+		"**/.output": true,
+		"**/.tanstack": true,
+		"**/.turbo": true,
+		"**/coverage": true,
+		"**/dist": true,
+		"**/node_modules": true,
+		"**/tsconfig.tsbuildinfo": true
+	},
+
+	// Generator output: a hand edit is overwritten by the next regeneration.
+	"files.readonlyInclude": {
+		"**/routeTree.gen.ts": true,
+		"**/env.d.ts": true,
+		"packages/db/src/schema/auth.ts": true,
+		"packages/db/src/migrations/**": true,
+		"pnpm-lock.yaml": true,
+		"skills-lock.json": true,
+		// The take-home's sample documents stay byte-identical to upstream.
+		"fixtures/**": true
+	},
+	"files.watcherExclude": {
+		"**/.output": true,
+		"**/dist": true,
+		"**/node_modules": true,
+		"**/routeTree.gen.ts": true,
+		"pnpm-lock.yaml": true
+	},
+	"search.exclude": {
+		"**/node_modules": true,
+		"**/routeTree.gen.ts": true,
+		"pnpm-lock.yaml": true
+	},
+
+	// Nest config files together in the explorer.
+	"explorer.fileNesting.enabled": true,
+	"explorer.fileNesting.patterns": {
+		"tsconfig.json": "tsconfig.*.json, env.d.ts",
+		".env.schema": ".env, .env.*, env.*",
+		"vite.config.*": "vitest.*.ts",
+		"package.json": "pnpm-lock.yaml, pnpm-workspace.yaml, components.json, .gitignore, .gitattributes, .dockerignore, skills-lock.json, oxlint.config.ts, oxfmt.config.ts, lint-ignores.ts, lefthook.yml, tsconfig.json",
+		"router.tsx": "routeTree.gen.ts",
+		"Dockerfile*": ".dockerignore",
+		"README.md": "CODING_STANDARDS.md, PRODUCT.md",
+		"AGENTS.md": "CLAUDE.md, GLOSSARY.md"
+	}
+}

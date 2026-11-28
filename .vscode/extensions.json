@@ -1,0 +1,14 @@
+{
+	"recommendations": [
+		"oxc.oxc-vscode",
+		"turbo-lsp.turbo-lsp-vscode",
+		"vitest.explorer",
+		"varlock.env-spec-language",
+		"cweijan.vscode-postgresql-client2",
+		"docker.docker",
+		"yoavbls.pretty-ts-errors",
+		"usernamehw.errorlens",
+		"tailwindcss.intellisense",
+		"formulahendry.auto-rename-tag"
+	]
+}

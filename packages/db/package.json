@@ -1,0 +1,35 @@
+{
+  "name": "@paperless/db",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema/auth": "./src/schema/auth.ts",
+    "./test-database": "./test/database.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "db:push": "drizzle-kit push",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:deploy": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "db:migrate": "drizzle-kit migrate",
+    "lint": "ultracite check",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "fix": "ultracite fix"
+  },
+  "dependencies": {
+    "drizzle-orm": "catalog:",
+    "pg": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@paperless/config": "workspace:*",
+    "@testcontainers/postgresql": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-kit": "catalog:",
+    "typescript": "catalog:",
+    "varlock": "catalog:",
+    "vitest": "catalog:"
+  }
+}

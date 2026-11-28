@@ -1,0 +1,10 @@
+# Consistent line endings across macOS, Windows, and Linux.
+# Text files are stored as LF in the repository and checked out as LF everywhere.
+* text=auto eol=lf
+
+# Windows command scripts need CRLF on disk to run correctly.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Sample documents are compared byte-for-byte; never normalize them.
+*.pdf binary

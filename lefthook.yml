@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://lefthook.dev/schema.json
+# Adapted from selegic-core's lefthook.yml.
+
+pre-commit:
+  # The fixer runs first and lefthook stages its output into the commit. `piped`
+  # keeps the checks from starting if the fixer fails.
+  piped: true
+  jobs:
+    - name: fix staged files
+      run: env -u GIT_DIR pnpm fix:staged
+      stage_fixed: true
+      glob:
+        - "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,json,jsonc,css}"
+
+    # Read-only checks, run in parallel.
+    - name: checks
+      group:
+        parallel: true
+        jobs:
+          # Secret-leak gate: resolves every value the env schemas mark sensitive
+          # (the LLM API key, BETTER_AUTH_SECRET, DATABASE_URL) and fails if one
+          # appears in plaintext in a staged file. apps/web's schema imports
+          # packages/db's, so one entry point covers both.
+          # `env -u GIT_DIR`: in a linked worktree git hands hooks a GIT_DIR without
+          # a work tree, which breaks .gitignore resolution.
+          - name: secrets
+            run: env -u GIT_DIR pnpm exec varlock scan --staged --path apps/web/

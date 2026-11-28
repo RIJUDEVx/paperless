@@ -1,0 +1,20 @@
+{
+  "name": "@paperless/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./vitest": "./vitest.ts"
+  },
+  "scripts": {
+    "lint": "ultracite check",
+    "check-types": "tsc --noEmit",
+    "fix": "ultracite fix"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

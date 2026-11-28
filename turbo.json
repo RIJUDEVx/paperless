@@ -1,0 +1,120 @@
+{
+	"$schema": "./node_modules/turbo/schema.json",
+	"ui": "tui",
+	// Every file a task reads that lives outside the package it runs in. A task's hash
+	// covers its own package and its dependencies' packages; a root file belongs to
+	// none of them, so without this a change to it replays a stale green. The lint and
+	// format configs are read by every package's `lint` (`ultracite check` resolves the
+	// root's config), and `fixtures/` feeds the seed and the extraction tests.
+	"globalDependencies": [
+		".env*",
+		"apps/*/.env*",
+		"packages/*/.env*",
+		"**/.env.schema",
+		"oxlint.config.ts",
+		"oxfmt.config.ts",
+		"lint-ignores.ts",
+		"fixtures/**"
+	],
+	"globalEnv": [
+		"BETTER_AUTH_SECRET",
+		"BETTER_AUTH_URL",
+		"CI",
+		"DATABASE_URL",
+		"NODE_ENV",
+		"VERCEL",
+		"VERCEL_ENV",
+		"VERCEL_PROJECT_PRODUCTION_URL",
+		"VERCEL_URL",
+		"_VARLOCK_ENV_KEY"
+	],
+	"tasks": {
+		"build": {
+			"dependsOn": ["^build"],
+			"description": "Build all packages and apps",
+			"inputs": ["$TURBO_DEFAULT$", ".env*"],
+			"outputs": ["dist/**", ".output/**"]
+		},
+
+		// `^lint`: type-aware rules read dependencies' types, so a dependency's source
+		// change must invalidate its dependants' lint results.
+		"lint": {
+			"dependsOn": ["^lint", "//#lint:root"],
+			"description": "Lint and format check (Ultracite: oxlint + oxfmt)",
+			"outputs": []
+		},
+
+		// The root's own files belong to no package; lint them once.
+		"//#lint:root": {
+			"description": "Lint the root config files",
+			"inputs": ["oxlint.config.ts", "oxfmt.config.ts", "lint-ignores.ts", "turbo.json", "tsconfig.json"],
+			"outputs": []
+		},
+
+		// Rewrites files, so never cached; runs through Turbo for the same package
+		// graph and concurrency as `lint`.
+		"fix": {
+			"cache": false,
+			"dependsOn": ["//#fix:root"],
+			"description": "Apply lint autofixes and format (Ultracite)",
+			"outputs": []
+		},
+
+		"//#fix:root": {
+			"cache": false,
+			"description": "Fix the root config files",
+			"outputs": []
+		},
+
+		"check-types": {
+			"dependsOn": ["^check-types"],
+			"description": "Run TypeScript type checking",
+			"outputs": []
+		},
+
+		"test:unit": {
+			"dependsOn": ["^transit"],
+			"description": "Unit tests: no I/O",
+			"outputs": []
+		},
+
+		// Real Postgres (and Redis) through Testcontainers. Docker's socket location
+		// reaches the test process, but stays out of the hash.
+		"test:integration": {
+			"dependsOn": ["^transit"],
+			"description": "Tests against real Postgres and Redis containers",
+			"passThroughEnv": ["DOCKER_HOST", "TESTCONTAINERS_*"],
+			"outputs": []
+		},
+
+		// No package defines this script. It exists so a change in a dependency's source
+		// invalidates its dependants' tests without a build step. A tier depends on its
+		// dependencies' transit, never its own, so editing one package's tests leaves
+		// the other packages' cached results alone.
+		"transit": {
+			"dependsOn": ["^transit"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx", "!**/*.md"]
+		},
+
+		"dev": {
+			"cache": false,
+			"persistent": true
+		},
+		"db:push": {
+			"cache": false,
+			"interactive": true
+		},
+		"db:generate": {
+			"cache": false,
+			"interactive": true
+		},
+		"db:migrate": {
+			"cache": false,
+			"interactive": true
+		},
+		"db:studio": {
+			"cache": false,
+			"persistent": true
+		}
+	}
+}

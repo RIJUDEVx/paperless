@@ -1,0 +1,68 @@
+{
+  "name": "paperless",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "check-types": "turbo run check-types",
+    "dev:web": "turbo run dev -F web --",
+    "db:push": "turbo run db:push -F @paperless/db --",
+    "db:studio": "turbo run db:studio -F @paperless/db --",
+    "db:generate": "turbo run db:generate -F @paperless/db --",
+    "db:migrate": "turbo run db:migrate -F @paperless/db --",
+    "db:start": "docker compose up -d postgres",
+    "db:watch": "docker compose up postgres",
+    "db:stop": "docker compose stop postgres",
+    "db:down": "docker compose down postgres",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./packages/db/",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./packages/db/",
+    "auth:generate": "cd apps/web && pnpm run auth:generate",
+    "check": "turbo run lint check-types",
+    "fix": "turbo run fix",
+    "lint": "turbo run lint",
+    "lint:root": "ultracite check oxlint.config.ts oxfmt.config.ts lint-ignores.ts turbo.json tsconfig.json",
+    "test": "turbo run test:unit test:integration",
+    "test:unit": "turbo run test:unit",
+    "test:integration": "turbo run test:integration",
+    "check:staged": "files=$(git diff --cached --name-only --diff-filter=ACMR || true); if [ -n \"$files\" ]; then printf '%s\\n' \"$files\" | xargs pnpm exec ultracite check --; fi",
+    "fix:staged": "files=$(git diff --cached --name-only --diff-filter=ACMR || true); if [ -n \"$files\" ]; then printf '%s\\n' \"$files\" | xargs pnpm exec ultracite fix --; fi",
+    "secrets:scan": "varlock scan --path apps/web/",
+    "prepare": "lefthook install",
+    "fix:root": "ultracite fix oxlint.config.ts oxfmt.config.ts lint-ignores.ts turbo.json tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@interfere/landmines": "catalog:",
+    "@paperless/config": "workspace:*",
+    "@types/node": "catalog:",
+    "lefthook": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-plugin-react-doctor": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "ultracite": "catalog:",
+    "varlock": "catalog:"
+  },
+  "packageManager": "pnpm@12.6.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "onFail": "error",
+      "version": ">=24.19.0 <27"
+    },
+    "packageManager": {
+      "name": "pnpm",
+      "onFail": "error",
+      "version": ">=12.6.0 <13"
+    }
+  }
+}
