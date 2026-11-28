@@ -144,7 +144,7 @@ export function documentRoutes(deps: Deps) {
 				const retried = await ledger.retry(versionId);
 
 				if (retried === null) {
-					return c.json({ error: "Only a failed version can be retried." }, 409);
+					return c.json({ error: "Only the latest version, once failed, can be retried." }, 409);
 				}
 
 				await wake(retried.attemptId, retried);

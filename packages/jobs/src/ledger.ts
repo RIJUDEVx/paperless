@@ -2,7 +2,7 @@ import type { Database } from "@paperless/db";
 import { document, documentVersion, extractionAttempt, value, versionFile } from "@paperless/db/domain";
 import type { FailureKind } from "@paperless/db/domain";
 import type { ExtractedValue, ParsedPdf } from "@paperless/extraction";
-import { and, eq, exists, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { carryReviews, matchPrevious, previousValues } from "#/carry-over.ts";
@@ -322,7 +322,7 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 		},
 
 		// Retry or resume a failed version: a new attempt that reuses whatever checkpoints
-		// the previous one left. Null when the version is not failed (409).
+		// the previous one left. Null (409) when the version is not failed or is not the latest.
 		async retry(versionId: string): Promise<(VersionRef & { attemptId: string }) | null> {
 			return await db.transaction(async (tx) => {
 				const [version] = await tx
@@ -336,6 +336,25 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 					.for("update");
 
 				if (version?.status !== "failed") {
+					return null;
+				}
+
+				// Only the document's latest version may run again, under the same lock as
+				// createVersion: retrying an older one would make two versions live at once.
+				await tx.select({ id: document.id }).from(document).where(eq(document.id, version.documentId)).for("update");
+
+				const [newer] = await tx
+					.select({ id: documentVersion.id })
+					.from(documentVersion)
+					.where(
+						and(
+							eq(documentVersion.documentId, version.documentId),
+							gt(documentVersion.number, sql`(select number from document_version where id = ${versionId})`),
+						),
+					)
+					.limit(1);
+
+				if (newer !== undefined) {
 					return null;
 				}
 

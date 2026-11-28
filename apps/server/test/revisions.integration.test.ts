@@ -168,6 +168,31 @@ describe("a revised version", () => {
 		expect(after.due_date).toMatchObject({ status: "approved", review: { verdict: "approved", carried: false } });
 	});
 
+	it("refuses to retry a failed earlier version once a newer one exists", async () => {
+		await server.emulator.setRules([
+			{ id: "malformed", match: { textContains: "Dana Okafor" }, reply: [{ type: "text", text: "nope" }] },
+		]);
+
+		const upload = await server.call("/documents", {
+			method: "POST",
+			body: pdfForm(fixture("lease-excerpt-001.pdf"), { type: "lease" }),
+		});
+
+		const lease = v.parse(createdBody, await upload.json());
+		await extract(server, lease.versionId);
+		await server.emulator.reset();
+
+		const second = await server.call(`/documents/${lease.documentId}/versions`, {
+			method: "POST",
+			body: pdfForm(fixture("lease-excerpt-001.pdf"), {}),
+		});
+
+		const retry = await server.call(`/versions/${lease.versionId}/retry`, { method: "POST" });
+
+		expect(second.status).toBe(201);
+		expect(retry.status).toBe(409);
+	});
+
 	it("refuses a new version while the current one is still extracting", async () => {
 		const third = await server.call(`/documents/${documentId}/versions`, {
 			method: "POST",
