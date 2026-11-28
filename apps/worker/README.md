@@ -36,7 +36,7 @@ Declared in the root [.env.schema](../../.env.schema) and resolved by varlock: t
 | `REDIS_URL` | `redis://localhost:6379` | Queue and live events. |
 | `ANTHROPIC_API_KEY` | unset | Use Anthropic. Default model `claude-sonnet-5-5`. |
 | `OPENAI_API_KEY` | unset | Use OpenAI. Default model `gpt-6.2-sol`. |
-| `OPENCODE_API_KEY` | unset | Use an [OpenCode](https://opencode.ai/docs/console/) pay-as-you-go key. Default model `deepseek-v4.1-flash`; any of its Claude, GPT or open models works. Free models only answer inside OpenCode. |
+| `OPENCODE_API_KEY` | unset | Use an [OpenCode](https://opencode.ai/docs/console/) pay-as-you-go key. Default model `deepseek-v4.1-flash`; any of its Claude, GPT or open models works, if the workspace allows it. On a Go plan, name models `opencode-go/…`. Free models only answer inside OpenCode. |
 | `LLM_EMULATOR` | unset | `true`: use the emulator; an error if a key or `LLM_PROVIDER` is set. `false`: use a real LLM; an error without a key. Unset: the emulator when there is no key. |
 | `LLM_PROVIDER` | the first key set, in the order above | `anthropic`, `openai` or `opencode`; an error if it has no key. |
 | `LLM_MODEL` | the provider's default | The model to ask. It must support structured output. |

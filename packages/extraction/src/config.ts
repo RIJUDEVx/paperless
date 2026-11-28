@@ -113,7 +113,7 @@ function chooseHosted(settings: LlmSettings) {
 	return first ?? null;
 }
 
-// What to ask, from the settings (D1, D9). Throws, with what to change, when they
+// What to ask, from the settings (ADR-0007). Throws, with what to change, when they
 // contradict each other.
 export function llmConfig(settings: LlmSettings): LlmConfig {
 	const hosted = chooseHosted(settings);

@@ -79,7 +79,7 @@ document → document_version → value → review
 
 | Decision | Choice and why |
 |---|---|
-| What "unchanged" means | Same value, **and** the same evidence: the quotes match, or each stands in both versions' text, so a model quoting more or less of an unchanged passage doesn't reopen a review. Never position: the revised invoice moves every line. [ADR-0005](./docs/adr/0005-carry-over-by-evidence-and-value.md) |
+| What "unchanged" means | Same value, **and** the same evidence: the quotes match, or each stands in both versions' text, so a model quoting more or less of an unchanged passage doesn't reopen a review. Never position: the revised invoice moves every line. [ADR-0005](./docs/adr/0005-carry-over-by-evidence-and-value.md), [ADR-0006](./docs/adr/0006-unchanged-evidence-and-values-as-printed.md) |
 | Evidence | The quote must appear in the version's text, and the value must be readable from the quote. Anything else is a gap. [ADR-0004](./docs/adr/0004-evidence-checks.md) |
 | Correction | Beside the value, so stored values keep their evidence. |
 | New version while extracting | Rejected with 409: versions never mix, and nothing is compared with an unfinished one. |
@@ -88,11 +88,12 @@ document → document_version → value → review
 | Crash recovery | Shown as interrupted and resumed on request, so the reviewer sees what happened. |
 | Parsed text and PDFs | Both stored in Postgres: one system of record. [ADR-0003](./docs/adr/0003-pdf-bytes-in-postgres.md) |
 | Sign-in | Every review records who made it, so the API needs a reviewer. |
+| LLM provider | Anthropic, OpenAI or OpenCode by key, the emulator without one; settings that contradict each other stop the start. [ADR-0007](./docs/adr/0007-llm-settings-must-agree.md) |
 | Hono | A typed client shared with the UI: a changed route breaks `pnpm check`. |
 
 ## Cut, and next
 
-- **No evals against a real model.** Tests use the emulator; the samples were only checked by hand with DeepSeek. Golden evals come first.
+- **No evals against a real model.** Tests use the emulator. The four samples were also run by hand with DeepSeek (`deepseek-v4.1-flash`): every value was correct, and the revised invoice left exactly two to review in 12 of 12 runs. Anthropic and OpenAI models have not been run. Golden evals come first.
 - **Not deployed.**
 - **No full review history in the UI**; the API returns every review.
 - **CI runs only the e2e suite, by hand.** `check` and `test` should run on every pull request.

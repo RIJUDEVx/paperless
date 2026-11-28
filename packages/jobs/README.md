@@ -66,7 +66,7 @@ When a revised version is extracted, each value is compared with the same field 
 - **Same value and unchanged evidence** (the quotes match, or each stands in both versions' text): the review is copied to the new value as a new review row that points at the original (`carried_from_review_id`). The value shows "carried over".
 - **Different**: the value is pending review, with its previous value shown beside it.
 
-`matchPrevious` makes that decision from the two values; `carryReviews` writes it in the same transaction as the new values. See [ADR-0005](../../docs/adr/0005-carry-over-by-evidence-and-value.md).
+`matchPrevious` makes that decision from the two values and the two versions' texts; `carryReviews` writes it in the same transaction as the new values. See [ADR-0005](../../docs/adr/0005-carry-over-by-evidence-and-value.md) and [ADR-0006](../../docs/adr/0006-unchanged-evidence-and-values-as-printed.md).
 
 ## Tests
 
@@ -76,6 +76,7 @@ Run from the repo root: `pnpm test:unit`, `pnpm test:integration`.
 
 | Test | What it guards |
 |---|---|
+| marks same or different evidence and values as changed or not (×4) | Equal evidence with another value is a change, and so is an equal value whose quotes are in neither other text. |
 | marks a gap whose kind changed as changed, and an identical gap as unchanged | A gap carried into a new version is compared by its kind, so a changed gap is shown for review. |
 | has nothing to compare for a first version | Version 1 has no previous values, so nothing is carried over. |
 
@@ -92,7 +93,7 @@ These use real Postgres and Redis containers. Time is moved through the seams (s
 | lets a worker that was mid-call when FLUSHALL ran still commit its values | `FLUSHALL` during a run loses nothing: the running worker still commits. |
 | marks a hard-killed attempt interrupted when its lease expires, and resume reuses the parsed text | A killed worker is detected by its expired lease, and resume skips the parse. |
 | marks a run interrupted at once on SIGTERM | A clean shutdown marks the run interrupted immediately, without waiting for the lease. |
-| resumes without a second LLM call when the response was saved before the crash | A saved reply is reused on resume. |
+| resumes without a second LLM call when the response was saved before the crash | A saved reply is reused on resume, and keeps the model that gave it even if another is configured by then. |
 | fails a malformed reply, keeping its raw text, and a retry then succeeds | A failure keeps the raw text, and a retry of the same version succeeds. |
 | refuses to retry a version that is not failed | Retry is only for failed versions. |
 

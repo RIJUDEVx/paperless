@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 
 import type { Tx } from "#/fence.ts";
 
-// Carry-over (ADR-0005): a value of a new version keeps the previous version's review
+// Carry-over (ADR-0005, ADR-0006): a value of a new version keeps the previous version's review
 // only when its evidence and its value are both unchanged. Locations never count: the
 // revised invoice moves every line down, and an unchanged field must still carry over. Nor
 // does how much of an unchanged passage the model happened to quote.

@@ -33,7 +33,7 @@ PDF bytes ──parsePdf──▶ ParsedPdf (text items, page sizes)
 | `gapClass`, `GapKind`, `GapClass` | Maps a gap kind to the class the reviewer sees. |
 | `Box`, `EvidenceLocation` | Where evidence sits on the page, as fractions. |
 | `canonicalize` | The normal form a field's value is stored in, used for corrections as well as extraction. |
-| `sameEvidence` | Whether evidence is unchanged between two versions, given each version's quote and text (ADR-0005). |
+| `sameEvidence` | Whether evidence is unchanged between two versions, given each version's quote and text ([ADR-0006](../../docs/adr/0006-unchanged-evidence-and-values-as-printed.md)). |
 | `ExtractionError`, `FailureKind` | An error with a kind (`llm_timeout`, `invalid_output`, and so on) and a `permanent` flag. |
 
 ## Document types and fields

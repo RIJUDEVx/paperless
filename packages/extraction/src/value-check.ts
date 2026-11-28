@@ -129,7 +129,7 @@ export function valueInEvidence(type: FieldType, canonical: string, evidence: st
 	return numbersIn(evidence).includes(target);
 }
 
-// A text value spelled the way its evidence prints it. The value check ignores case, and a
+// A text value spelled the way its evidence prints it (ADR-0006). The value check ignores case, and a
 // model may answer "Meridian" for "MERIDIAN" on one version only, which must not read as a
 // change. Other types are already canonical. Spaces stay the model's: a PDF's are unreliable.
 export function asPrinted(type: FieldType, canonical: string, evidence: string): string {

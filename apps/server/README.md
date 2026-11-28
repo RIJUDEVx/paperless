@@ -87,7 +87,7 @@ Declared in the root [.env.schema](../../.env.schema), resolved by varlock, and 
 
 ## Commands
 
-- `src/bin/migrate-and-seed.ts` (`node apps/server/src/bin/migrate-and-seed.ts`) runs the migrations, then seeds version 1 of each fixture document and the demo reviewer. It is safe to run again: existing documents and the reviewer are left alone. The compose `migrate` service runs it on every `up`.
+- `src/bin/migrate-and-seed.ts` (`node apps/server/src/bin/migrate-and-seed.ts`) checks the LLM settings ([ADR-0007](../../docs/adr/0007-llm-settings-must-agree.md)), runs the migrations, then seeds version 1 of each fixture document and the demo reviewer. It is safe to run again: existing documents and the reviewer are left alone. The compose `migrate` service runs it on every `up`.
 
 Run from the repo root:
 
@@ -176,6 +176,7 @@ All three files are integration tests (`pnpm test:integration`). They start Post
 |---|---|
 | seeds version 1 of the three fixture documents and the demo reviewer | The database holds exactly 3 documents, 3 versions, 3 attempts and 1 user. |
 | changes nothing on a second run | The second run prints "already seeded", and the counts are unchanged. |
+| refuses a mistyped or contradictory setting by name, never printing a key | A bad value, two settings that contradict each other, or no database stops the command, names the setting, and shows no key. |
 
 ### Shared helpers
 

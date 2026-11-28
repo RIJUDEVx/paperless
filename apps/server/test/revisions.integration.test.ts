@@ -307,7 +307,7 @@ function answers(vendor: string, due: string, total: string) {
 }
 
 // A real model quoted the vendor with its address line in version 1 and alone in version 2.
-// Both passages stand in both PDFs, so nothing the reviewer approved has changed (ADR-0005).
+// Both passages stand in both PDFs, so nothing the reviewer approved has changed (ADR-0006).
 describe("a new version that quotes less of the same unchanged passage", () => {
 	let server: ServerHarness;
 

@@ -59,6 +59,7 @@ src/
     document-sort.ts sort keys, first direction, comparators
     list-search.ts  filter and sort in the URL
     attention.ts    which value to show first
+    highlight.ts    what the PDF viewer highlights
     progress.ts     gap and reviewed counts
     steps.ts        labels for extraction steps
     format.ts       document types, field labels, plurals

@@ -72,7 +72,7 @@ export function findEvidence(parsed: Normalized, evidence: string): { start: num
 
 type Quoted = { evidence: string | null; text: string };
 
-// Whether a value's evidence is unchanged between two versions (ADR-0005), ignoring exactly
+// Whether a value's evidence is unchanged between two versions (ADR-0006), ignoring exactly
 // what the verbatim check ignores and never looking at location. Either the quotes are the
 // same, or each one stands in both texts: the document kept both passages, and only the
 // model's choice of words to quote differs.
