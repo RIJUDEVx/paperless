@@ -12,10 +12,17 @@ ai:
       reply:
         - type: object
           value:
-            invoice_number: { found: true, value: "INV-2025-0847", evidence: "Invoice Number: INV-2025-0847", gap_reason: null }
+            invoice_number:
+              { found: true, value: "INV-2025-0847", evidence: "Invoice Number: INV-2025-0847", gap_reason: null }
             issue_date: { found: true, value: "2025-09-14", evidence: "Issue Date: 2025-09-14", gap_reason: null }
             due_date: { found: true, value: "2025-11-13", evidence: "Due Date: 2025-11-13", gap_reason: null }
-            vendor_name: { found: true, value: "MERIDIAN OFFICE SUPPLIES LLC", evidence: "MERIDIAN OFFICE SUPPLIES LLC", gap_reason: null }
+            vendor_name:
+              {
+                found: true,
+                value: "MERIDIAN OFFICE SUPPLIES LLC",
+                evidence: "MERIDIAN OFFICE SUPPLIES LLC",
+                gap_reason: null,
+              }
             total_amount: { found: true, value: "6126.45", evidence: "Total Due: $6,126.45", gap_reason: null }
     - id: invoice
       match:
@@ -23,10 +30,17 @@ ai:
       reply:
         - type: object
           value:
-            invoice_number: { found: true, value: "INV-2025-0847", evidence: "Invoice Number: INV-2025-0847", gap_reason: null }
+            invoice_number:
+              { found: true, value: "INV-2025-0847", evidence: "Invoice Number: INV-2025-0847", gap_reason: null }
             issue_date: { found: true, value: "2025-09-14", evidence: "Issue Date: 2025-09-14", gap_reason: null }
             due_date: { found: true, value: "2025-10-14", evidence: "Due Date: 2025-10-14", gap_reason: null }
-            vendor_name: { found: true, value: "MERIDIAN OFFICE SUPPLIES LLC", evidence: "MERIDIAN OFFICE SUPPLIES LLC", gap_reason: null }
+            vendor_name:
+              {
+                found: true,
+                value: "MERIDIAN OFFICE SUPPLIES LLC",
+                evidence: "MERIDIAN OFFICE SUPPLIES LLC",
+                gap_reason: null,
+              }
             total_amount: { found: true, value: "5230.29", evidence: "Total Due: $5,230.29", gap_reason: null }
     - id: lease
       match:
@@ -34,9 +48,15 @@ ai:
       reply:
         - type: object
           value:
-            tenant_name: { found: true, value: "Dana Okafor", evidence: "Dana Okafor (\"Tenant\")", gap_reason: null }
+            tenant_name: { found: true, value: "Dana Okafor", evidence: 'Dana Okafor ("Tenant")', gap_reason: null }
             monthly_rent: { found: true, value: "2350.00", evidence: "monthly rent of $2,350.00", gap_reason: null }
-            security_deposit: { found: true, value: "3525.00", evidence: "the sum of $3,525.00 as a security deposit", gap_reason: null }
+            security_deposit:
+              {
+                found: true,
+                value: "3525.00",
+                evidence: "the sum of $3,525.00 as a security deposit",
+                gap_reason: null,
+              }
             lease_start: { found: true, value: "2025-03-01", evidence: "commencing on March 1, 2025", gap_reason: null }
             term_months: { found: true, value: "24", evidence: "twenty-four (24)\nmonths", gap_reason: null }
     - id: market-report
@@ -46,8 +66,28 @@ ai:
         - type: object
           value:
             report_quarter: { found: true, value: "Q3 2025", evidence: "Reporting Period: Q3 2025", gap_reason: null }
-            market_area: { found: true, value: "Eastport-Harborview Submarket", evidence: "Market Area: Eastport-Harborview Submarket", gap_reason: null }
-            vacancy_rate: { found: true, value: "4.2", evidence: "The overall vacancy rate declined to 4.2%", gap_reason: null }
-            average_rent_1br: { found: true, value: "1985", evidence: "Average asking rent for a one-bedroom unit reached $1,985 per month", gap_reason: null }
-            year_over_year_rent_growth: { found: true, value: "3.8", evidence: "a year-over-year increase of 3.8%", gap_reason: null }
-            median_household_income: { found: false, value: null, evidence: null, gap_reason: "The report does not state a median household income." }
+            market_area:
+              {
+                found: true,
+                value: "Eastport-Harborview Submarket",
+                evidence: "Market Area: Eastport-Harborview Submarket",
+                gap_reason: null,
+              }
+            vacancy_rate:
+              { found: true, value: "4.2", evidence: "The overall vacancy rate declined to 4.2%", gap_reason: null }
+            average_rent_1br:
+              {
+                found: true,
+                value: "1985",
+                evidence: "Average asking rent for a one-bedroom unit reached $1,985 per month",
+                gap_reason: null,
+              }
+            year_over_year_rent_growth:
+              { found: true, value: "3.8", evidence: "a year-over-year increase of 3.8%", gap_reason: null }
+            median_household_income:
+              {
+                found: false,
+                value: null,
+                evidence: null,
+                gap_reason: "The report does not state a median household income.",
+              }

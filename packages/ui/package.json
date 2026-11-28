@@ -8,7 +8,9 @@
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
-    "./postcss.config": "./postcss.config.mjs"
+    "./postcss.config": "./postcss.config.mjs",
+    "./dot-matrix-loader": "./src/vendor/dotmatrix/dotm-square-3.tsx",
+    "./dot-matrix-loader.css": "./src/vendor/dotmatrix/loader.css"
   },
   "scripts": {
     "check-types": "tsc --noEmit",

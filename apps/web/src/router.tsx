@@ -1,19 +1,24 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import Loader from "./components/loader";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
-	const router = createTanStackRouter({
+	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+
+	return createTanStackRouter({
 		routeTree,
 		scrollRestoration: true,
 		defaultPreloadStaleTime: 0,
-		context: {},
+		context: { queryClient },
 		defaultPendingComponent: () => <Loader />,
-		defaultNotFoundComponent: () => <div>Not Found</div>,
+		defaultNotFoundComponent: () => <div className="p-6">Not found</div>,
+		Wrap: ({ children }: { children: ReactNode }) => (
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		),
 	});
-
-	return router;
 };
 
 declare module "@tanstack/react-router" {

@@ -1,7 +1,7 @@
 import type { Database } from "@paperless/db";
 import { document, documentVersion, extractionAttempt, value, versionFile } from "@paperless/db/domain";
 import type { EvidenceLocation, ExtractionStatus, FailureKind, GapKind } from "@paperless/db/domain";
-import { gapClass } from "@paperless/extraction";
+import { FIELDS, gapClass } from "@paperless/extraction";
 import type { GapClass } from "@paperless/extraction";
 import { asc, desc, eq, gt, inArray } from "drizzle-orm";
 
@@ -9,6 +9,11 @@ import type { DocumentSummary, DocumentView, FailedAction, Progress, ValueView, 
 
 // Every shape the API returns, read from Postgres. Queries name their columns, so no
 // list, detail or snapshot ever reads PDF bytes or parsed text by accident (ADR-0003).
+
+// Values are shown in the order the brief's expected-fields.json lists their fields.
+const FIELD_ORDER = new Map(
+	Object.values(FIELDS).flatMap((specs) => specs.map((spec, index) => [spec.field, index] as const)),
+);
 
 // What a failed screen offers: resume after an interruption, a new upload when the PDF
 // itself cannot be read, a plain retry otherwise.
@@ -150,11 +155,9 @@ export function createReadModel(db: Database) {
 			return [];
 		}
 
-		return await db
-			.select(valueColumns)
-			.from(value)
-			.where(inArray(value.versionId, versionIds))
-			.orderBy(asc(value.createdAt));
+		const rows = await db.select(valueColumns).from(value).where(inArray(value.versionId, versionIds));
+
+		return rows.toSorted((a, b) => (FIELD_ORDER.get(a.field) ?? 0) - (FIELD_ORDER.get(b.field) ?? 0));
 	}
 
 	async function summaries(documentIds?: string[]): Promise<DocumentSummary[]> {

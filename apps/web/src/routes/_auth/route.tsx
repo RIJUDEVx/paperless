@@ -1,29 +1,29 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
-import { getUser } from "#/functions/get-user.ts";
+import ConnectionBanner from "#/components/connection-banner.tsx";
+import { authClient } from "#/lib/auth-client.ts";
 
+// Signed-in pages render in the browser only: they read the session through the
+// /api proxy and hold the live stream open.
 export const Route = createFileRoute("/_auth")({
-	component: AuthLayout,
+	ssr: false,
 	beforeLoad: async () => {
-		const session = await getUser();
+		const { data } = await authClient.getSession();
 
-		if (!session) {
-			throw redirect({
-				to: "/login",
-			});
+		if (data === null) {
+			throw redirect({ to: "/login" });
 		}
 
-		return { session };
+		return { session: data };
 	},
-	loader: ({ context }) => {
-		if (context.session == null) {
-			throw redirect({
-				to: "/login",
-			});
-		}
-	},
+	component: AuthLayout,
 });
 
 function AuthLayout() {
-	return <Outlet />;
+	return (
+		<>
+			<ConnectionBanner />
+			<Outlet />
+		</>
+	);
 }

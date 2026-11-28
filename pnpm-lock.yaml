@@ -444,12 +444,9 @@ importers:
 
   apps/web:
     dependencies:
-      '@paperless/auth':
+      '@paperless/server':
         specifier: workspace:*
-        version: link:../../packages/auth
-      '@paperless/db':
-        specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../server
       '@paperless/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -477,6 +474,9 @@ importers:
       evlog:
         specifier: 'catalog:'
         version: 2.37.1(@tanstack/start-client-core@1.170.39)(ai@7.0.184(zod@4.6.7))(hono@4.13.23)(nitro@3.0.261103-rc)(react@19.3.1)(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
+      hono:
+        specifier: 'catalog:'
+        version: 4.13.23
       lucide-react:
         specifier: 'catalog:'
         version: 1.81.0(@types/react@19.3.3)(react@19.3.1)
@@ -498,6 +498,9 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@6.0.3)
       varlock:
         specifier: 'catalog:'
         version: 1.25.0

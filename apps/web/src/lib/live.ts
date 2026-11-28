@@ -1,0 +1,110 @@
+import type { DocumentSummary, HubMessage } from "@paperless/server/client";
+import { useSyncExternalStore } from "react";
+import * as v from "valibot";
+
+// The one live stream per tab (ADR-0001). It opens when the first component subscribes
+// and closes when the last one leaves; EventSource reconnects on its own, and each
+// reconnect starts with a full snapshot, so nothing missed stays missed.
+
+export type ExtractionStep = Extract<HubMessage, { type: "step" }>["step"];
+
+export type LiveState = {
+	documents: ReadonlyMap<string, DocumentSummary>;
+	// The live step of each running version, by version id.
+	steps: ReadonlyMap<string, ExtractionStep>;
+	// False while the stream is down: the screen may be stale until it reconnects.
+	connected: boolean;
+	// True once the first snapshot arrived.
+	ready: boolean;
+};
+
+const EMPTY: LiveState = { documents: new Map(), steps: new Map(), connected: true, ready: false };
+
+// The server writes only HubMessage JSON; this checks the discriminant before trusting it.
+const hubMessage = v.custom<HubMessage>((input) =>
+	v.is(v.looseObject({ type: v.picklist(["snapshot", "document", "step"]) }), input),
+);
+
+let state = EMPTY;
+let source: EventSource | null = null;
+const listeners = new Set<() => void>();
+
+function update(next: Partial<LiveState>): void {
+	state = { ...state, ...next };
+
+	for (const listener of listeners) {
+		listener();
+	}
+}
+
+function receive(message: HubMessage): void {
+	if (message.type === "snapshot") {
+		update({ documents: new Map(message.documents.map((each) => [each.id, each])), ready: true });
+
+		return;
+	}
+
+	if (message.type === "document") {
+		const documents = new Map(state.documents);
+		documents.set(message.document.id, message.document);
+		const steps = new Map(state.steps);
+
+		if (message.document.currentVersion.status !== "extracting") {
+			steps.delete(message.document.currentVersion.id);
+		}
+
+		update({ documents, steps });
+
+		return;
+	}
+
+	const steps = new Map(state.steps);
+	steps.set(message.versionId, message.step);
+	update({ steps });
+}
+
+function open(): void {
+	source = new EventSource("/api/events");
+	source.addEventListener("open", () => {
+		update({ connected: true });
+	});
+	source.addEventListener("error", () => {
+		update({ connected: false });
+	});
+
+	for (const type of ["snapshot", "document", "step"] as const) {
+		source.addEventListener(type, (event: MessageEvent<string>) => {
+			const message = v.safeParse(hubMessage, JSON.parse(event.data));
+
+			if (message.success) {
+				receive(message.output);
+			}
+		});
+	}
+}
+
+function subscribe(listener: () => void): () => void {
+	listeners.add(listener);
+
+	if (source === null) {
+		open();
+	}
+
+	return () => {
+		listeners.delete(listener);
+
+		if (listeners.size === 0) {
+			source?.close();
+			source = null;
+			state = EMPTY;
+		}
+	};
+}
+
+export function useLive(): LiveState {
+	return useSyncExternalStore(
+		subscribe,
+		() => state,
+		() => EMPTY,
+	);
+}
