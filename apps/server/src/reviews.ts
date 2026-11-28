@@ -1,5 +1,6 @@
 import type { Database } from "@paperless/db";
 import { document, documentVersion, review, value } from "@paperless/db/domain";
+import { canonicalize } from "@paperless/extraction";
 import { desc, eq, sql } from "drizzle-orm";
 import * as v from "valibot";
 
@@ -21,7 +22,10 @@ export type ReviewInput = v.InferOutput<typeof reviewInput>;
 const uuid = v.pipe(v.string(), v.uuid());
 
 export type ReviewOutcome =
-	| { ok: true; documentId: string; versionId: string }
+	// `recorded` is false when the verdict repeats the value's latest review exactly;
+	// `verdict` is what was stored, which is an approval for a "correction" to the
+	// extracted value itself.
+	| { ok: true; documentId: string; versionId: string; recorded: boolean; verdict: "approved" | "corrected" }
 	| { ok: false; reason: "missing" | "not_current" };
 
 export function createReviews(db: Database) {
@@ -40,6 +44,8 @@ export function createReviews(db: Database) {
 						documentId: documentVersion.documentId,
 						number: documentVersion.number,
 						status: documentVersion.status,
+						fieldType: value.fieldType,
+						extracted: value.value,
 					})
 					.from(value)
 					.innerJoin(documentVersion, eq(documentVersion.id, value.versionId))
@@ -64,11 +70,38 @@ export function createReviews(db: Database) {
 					return { ok: false, reason: "not_current" } as const;
 				}
 
+				// A correction is kept in the field's canonical form ("$2,350" is "2350.00"), and
+				// one that equals the extracted value is an approval: nothing was wrong with it.
+				const corrected =
+					input.verdict === "correct" ? (canonicalize(target.fieldType, input.value) ?? input.value) : null;
+
+				const verdict = corrected === null || corrected === target.extracted ? "approved" : "corrected";
+				const correctedValue = verdict === "corrected" ? corrected : null;
+				const note = input.note === undefined || input.note === "" ? null : input.note;
+
+				const [last] = await tx
+					.select({ verdict: review.verdict, correctedValue: review.correctedValue, note: review.note })
+					.from(review)
+					.where(eq(review.valueId, valueId))
+					.orderBy(desc(review.createdAt))
+					.limit(1);
+
+				// The same verdict again (a double click, a resubmitted form) adds nothing to history.
+				if (last?.verdict === verdict && last.correctedValue === correctedValue && last.note === note) {
+					return {
+						ok: true,
+						documentId: target.documentId,
+						versionId: target.versionId,
+						recorded: false,
+						verdict,
+					} as const;
+				}
+
 				await tx.insert(review).values({
 					valueId,
-					verdict: input.verdict === "approve" ? "approved" : "corrected",
-					correctedValue: input.verdict === "correct" ? input.value : null,
-					note: input.note === undefined || input.note === "" ? null : input.note,
+					verdict,
+					correctedValue,
+					note,
 					reviewerId: reviewer.id,
 					reviewerName: reviewer.name,
 				});
@@ -78,7 +111,13 @@ export function createReviews(db: Database) {
 					.set({ updatedAt: sql`now()` })
 					.where(eq(documentVersion.id, target.versionId));
 
-				return { ok: true, documentId: target.documentId, versionId: target.versionId } as const;
+				return {
+					ok: true,
+					documentId: target.documentId,
+					versionId: target.versionId,
+					recorded: true,
+					verdict,
+				} as const;
 			});
 		},
 	};

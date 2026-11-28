@@ -12,11 +12,11 @@ docker compose up
 
 That one command starts Postgres, Redis, the AI emulator, the server, the worker and the web app. It runs migrations once and seeds version 1 of the three sample documents. No `.env` file is needed.
 
-1. Open <http://localhost:3001>. The sign-in form is prefilled with the demo reviewer (`reviewer@paperless.local` / `paperless-review`); press **Sign In**.
-2. The three seeded documents reach `extracted` within seconds. Open the **market report**: every value sits beside its evidence, and `median_household_income` is a gap of class **absent**, because the report never states it.
-3. Upload one of the PDFs in `fixtures/documents/` with its document type, e.g. the revised invoice `invoice-001.v2.pdf`. The page shows the extraction status and the current step live. The emulator only knows the sample documents; any other PDF needs `ANTHROPIC_API_KEY` (below), or it fails visibly as an LLM error.
-4. Review: **Approve** each value of the invoice you uploaded, or **Correct** one with a value and a note.
-5. Upload a new version: on the same page, choose `invoice-001.v2.pdf` under **New version**. After extraction, exactly the due date and the total wait for review, each beside its previous value and review. The other three show **carried over**.
+1. Open <http://localhost:3001>. The sign-in form is prefilled with the demo reviewer (`reviewer@paperless.local` / `paperless-review`); press **Sign in**.
+2. The three seeded documents reach `extracted` within seconds. Open the **market report**: every value sits beside its evidence, the PDF on the right highlights the evidence of the selected value, and `median_household_income` is a gap of class **absent**, because the report never states it.
+3. Drop one of the PDFs in `fixtures/documents/` on the upload area (or choose it), confirm its document type, and press **Upload and extract**, e.g. the revised invoice `invoice-001.v2.pdf`. The page shows the extraction status and the current step live. The emulator only knows the sample documents; any other PDF needs `ANTHROPIC_API_KEY` (below), or it fails visibly as an LLM error.
+4. Review: **Approve** each value of the invoice you uploaded, or **Correct** one with a value and a note. From the keyboard, `J`/`K` (or the arrow keys) move between values, `A` approves, `C` opens the correction, and `Esc` cancels it; after a review the next pending value is selected.
+5. Upload a new version: on the same page, press **Upload new version** and choose `invoice-001.v2.pdf`; it uploads at once. After extraction, exactly the due date and the total wait for review, each beside its previous value and review. The other three show **carried over**.
 6. Try a crash. The emulator answers in milliseconds, so slow it down first, then upload and restart the worker while the page says **Asking the LLM**:
 
    ```sh
@@ -26,7 +26,7 @@ That one command starts Postgres, Redis, the AI emulator, the server, the worker
    curl -s -X POST localhost:4014/_ai/reset   # back to instant replies
    ```
 
-   The page shows **Resume ▶**. Press it, and extraction continues without parsing the PDF again.
+   The page shows **Resume**. Press it, and extraction continues without parsing the PDF again.
 
 **Real LLM.** By default the worker talks to the [`emulate`](https://emulate.dev/docs/ai) AI emulator, which answers with scripted replies for the sample documents. To use the real Anthropic API instead, run `ANTHROPIC_API_KEY=sk-... docker compose up`. Each version shows the provider and model that extracted it.
 
@@ -62,7 +62,7 @@ curl -s http://localhost:3000/documents/doc-invoice-001/versions -H "authorizati
 | `GET` | `/documents/:id/versions`, `/versions/:id` | Version history: the first lists a document's versions; the second returns one version with its values, every review per value, its parsed text, and its attempts with each one's prompt and raw response. |
 | `POST` | `/versions/:id/retry` | Retries or resumes a document's latest version when it is `failed`. Answers 409 otherwise (an older failed version offers no action). |
 | `POST` | `/documents/:id/versions` | multipart `file`: a revised PDF of the same document type. 201 `queued`; 409 while the current version is `queued` or `extracting`. |
-| `POST` | `/values/:id/review` | `{"verdict":"approve"}` or `{"verdict":"correct","value":"…","note":"…"}`. Only values of the current, extracted version; 409 otherwise, 400 for a correction without a value. |
+| `POST` | `/values/:id/review` | `{"verdict":"approve"}` or `{"verdict":"correct","value":"…","note":"…"}`. Only values of the current, extracted version; 409 otherwise, 400 for a correction without a value. A correction is stored in the field's canonical form (`$2,350` → `2350.00`); one equal to the extracted value is stored as an approval. A verdict identical to the latest review is not stored again: 200 with `"recorded": false` instead of 201. The response says which `verdict` was stored. |
 | `GET` | `/events` | Server-sent events: a snapshot, then every change. |
 
 ## Repository layout
@@ -182,10 +182,9 @@ Integration tests run against real Postgres, Redis and AI emulator containers. T
 
 ## Cut for time and next steps
 
-**Cut:** a review history view in the UI (the API keeps every review), and keyboard review shortcuts.
+**Cut:** a review history view in the UI (the API keeps every review).
 
 **Next:**
-- PDF rendering with evidence highlighted, using the stored boxes
 - golden evals against real providers
 - System One models (Jev) to check that a quote supports its value
 

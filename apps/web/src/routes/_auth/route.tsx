@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import ConnectionBanner from "#/components/connection-banner.tsx";
+import Header from "#/components/header.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 
 // Signed-in pages render in the browser only: they read the session through the
@@ -21,9 +22,10 @@ export const Route = createFileRoute("/_auth")({
 
 function AuthLayout() {
 	return (
-		<>
-			<ConnectionBanner />
+		<div className="grid min-h-svh grid-rows-[auto_1fr]">
+			<Header />
 			<Outlet />
-		</>
+			<ConnectionBanner />
+		</div>
 	);
 }

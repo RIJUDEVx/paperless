@@ -14,7 +14,7 @@ test("after a revised invoice, only the due date and total wait for review; the 
 	for (const field of FIELDS.filter((each) => each !== "vendor name")) {
 		await page.getByRole("button", { name: `Approve ${field}`, exact: true }).click();
 		await expect(
-			page.getByRole("row", { name: new RegExp(`^${field}`, "iu") }).getByText("approved", { exact: true }),
+			page.getByRole("listitem", { name: new RegExp(`^${field}`, "iu") }).getByText("approved", { exact: true }),
 		).toBeVisible();
 	}
 
@@ -22,32 +22,37 @@ test("after a revised invoice, only the due date and total wait for review; the 
 	await page.getByLabel("Corrected vendor name").fill("Meridian Office Supplies LLC");
 	await page.getByLabel("Note").fill("Title case");
 	await page.getByRole("button", { name: "Save correction" }).click();
-	await expect(
-		page.getByText('corrected to Meridian Office Supplies LLC by Demo Reviewer — "Title case"'),
-	).toBeVisible();
+	const vendor = page.getByRole("listitem", { name: "Vendor name, corrected" });
+
+	await expect(vendor.getByText("Meridian Office Supplies LLC", { exact: true })).toBeVisible();
+	await expect(vendor.getByText("“Title case”")).toBeVisible();
 
 	await expect(page.getByText("All values reviewed")).toBeVisible();
 
 	await page.getByLabel("New version").setInputFiles(`${FIXTURES}invoice-001.v2.pdf`);
-	await page.getByRole("button", { name: "Upload version" }).click();
 
 	await expect(page.getByText("2 pending review")).toBeVisible();
-	await expect(page.getByText("version 2")).toBeVisible();
+	await expect(page.getByText("Version 2 of 2")).toBeVisible();
 
-	for (const field of ["due date", "total amount"]) {
-		const row = page.getByRole("row", { name: new RegExp(`^${field}`, "iu") });
+	for (const [field, before] of [
+		["due date", "2025-10-14"],
+		["total amount", "5230.29"],
+	] as const) {
+		const row = page.getByRole("listitem", { name: new RegExp(`^${field}`, "iu") });
 
 		await expect(row.getByText("pending", { exact: true })).toBeVisible();
-		await expect(row.getByText(/Changed\. Previously/u)).toBeVisible();
+		await expect(row.getByText(`Changed from ${before} · approved`)).toBeVisible();
 	}
 
-	await expect(
-		page.getByRole("row", { name: /^vendor name/iu }).getByText(/corrected to Meridian Office Supplies LLC/u),
-	).toBeVisible();
+	const carriedVendor = page.getByRole("listitem", { name: /^vendor name/iu });
+
+	await expect(carriedVendor.getByText("Meridian Office Supplies LLC", { exact: true })).toBeVisible();
+	await expect(carriedVendor.getByText("carried over", { exact: true })).toBeVisible();
+	await expect(carriedVendor.getByText("“Title case”")).toBeVisible();
 
 	for (const field of ["invoice number", "issue date", "vendor name"]) {
 		await expect(
-			page.getByRole("row", { name: new RegExp(`^${field}`, "iu") }).getByText("carried over"),
+			page.getByRole("listitem", { name: new RegExp(`^${field}`, "iu") }).getByText("carried over"),
 		).toBeVisible();
 	}
 

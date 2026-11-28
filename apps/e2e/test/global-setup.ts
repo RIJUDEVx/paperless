@@ -11,9 +11,8 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 	const page = await browser.newPage({ baseURL });
 
 	await page.goto("/login");
-	// The header's Sign In link renders only once React has hydrated and read the session.
-	await page.getByRole("link", { name: "Sign In" }).waitFor();
-	await page.locator("form").getByRole("button", { name: "Sign In" }).click();
+	// The sign-in page renders in the browser only, so the button appears once React has loaded.
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("heading", { name: "Documents" }).waitFor();
 	await page.context().storageState({ path: STORAGE_STATE });
 	await browser.close();
