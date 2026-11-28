@@ -25,7 +25,13 @@ async function proxy({ request }: { request: Request }): Promise<Response> {
 		duplex: "half",
 	};
 
-	const upstream = await fetch(new URL(`${path}${url.search}`, ENV.API_URL ?? LOCAL_API), init);
+	const upstream = await fetch(new URL(`${path}${url.search}`, ENV.API_URL ?? LOCAL_API), init).catch(() => null);
+
+	// The server is restarting: say so plainly; the browser's live stream retries.
+	if (upstream === null) {
+		return Response.json({ error: "The server is unavailable. Retrying…" }, { status: 503 });
+	}
+
 	const responseHeaders = new Headers(upstream.headers);
 	responseHeaders.delete("content-encoding");
 	responseHeaders.delete("content-length");

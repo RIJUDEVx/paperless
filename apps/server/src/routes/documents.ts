@@ -39,7 +39,12 @@ export function documentRoutes(deps: Deps) {
 				onError: (c) => c.json({ error: "The PDF is larger than 10 MB." }, 413),
 			}),
 			async (c) => {
-				const body = await c.req.parseBody();
+				const body = await c.req.parseBody().catch(() => null);
+
+				if (body === null) {
+					return c.json({ error: "Send the PDF as multipart/form-data." }, 400);
+				}
+
 				const { type, file, title } = body;
 
 				if (!(file instanceof File)) {

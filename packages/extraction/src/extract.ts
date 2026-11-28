@@ -80,8 +80,13 @@ export function checkAnswers(
 			return gap(field, type, "not_returned", "Extraction returned nothing for this field.");
 		}
 
-		if (!answer.found || answer.value === null || answer.evidence === null) {
+		if (!answer.found || answer.value === null) {
 			return gap(field, type, "not_found", answer.gap_reason ?? "Extraction found no such field.", answer);
+		}
+
+		// A value with no quote is a claim nothing backs: unproven, not absent.
+		if (answer.evidence === null) {
+			return gap(field, type, "evidence_not_verbatim", "Extraction gave a value but quoted no evidence.", answer);
 		}
 
 		const matches = findEvidence(normalized, answer.evidence);

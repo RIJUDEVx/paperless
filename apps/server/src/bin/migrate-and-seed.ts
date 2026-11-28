@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { createAuth } from "@paperless/auth";
+import { createAuth, createReviewer } from "@paperless/auth";
 import { createDb } from "@paperless/db";
 import { migrateDatabase } from "@paperless/db/migrate";
 import { DOCUMENT_TYPES } from "@paperless/extraction";
@@ -59,13 +59,12 @@ const auth = createAuth(
 	db,
 );
 
-try {
-	await auth.api.signUpEmail({
-		body: { email: config.DEMO_REVIEWER_EMAIL, password: config.DEMO_REVIEWER_PASSWORD, name: "Demo Reviewer" },
-	});
-	process.stdout.write(`reviewer ${config.DEMO_REVIEWER_EMAIL}: created\n`);
-} catch {
-	process.stdout.write(`reviewer ${config.DEMO_REVIEWER_EMAIL}: already exists\n`);
-}
+const created = await createReviewer(auth, {
+	email: config.DEMO_REVIEWER_EMAIL,
+	password: config.DEMO_REVIEWER_PASSWORD,
+	name: "Demo Reviewer",
+});
+
+process.stdout.write(`reviewer ${config.DEMO_REVIEWER_EMAIL}: ${created ? "created" : "already exists"}\n`);
 
 await db.$client.end();

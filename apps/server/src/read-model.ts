@@ -4,6 +4,7 @@ import type { EvidenceLocation, ExtractionStatus, FailureKind, GapKind } from "@
 import { FIELDS, gapClass } from "@paperless/extraction";
 import type { GapClass } from "@paperless/extraction";
 import { asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import * as v from "valibot";
 
 import type {
 	DocumentSummary,
@@ -16,6 +17,9 @@ import type {
 
 // Every shape the API returns, read from Postgres. Queries name their columns, so no
 // list, detail or snapshot ever reads PDF bytes or parsed text by accident (ADR-0003).
+
+// Version ids are uuids; anything else names no version (404), never a database error.
+const uuid = v.pipe(v.string(), v.uuid());
 
 // Values are shown in the order the brief's expected-fields.json lists their fields.
 const FIELD_ORDER = new Map(
@@ -236,6 +240,10 @@ export function createReadModel(db: Database) {
 		},
 
 		async getVersion(versionId: string) {
+			if (!v.is(uuid, versionId)) {
+				return null;
+			}
+
 			const [version] = await db
 				.select({ ...versionColumns, parsedText: documentVersion.parsedText })
 				.from(documentVersion)
@@ -295,6 +303,10 @@ export function createReadModel(db: Database) {
 
 		// The only query that reads PDF bytes.
 		async pdfOf(versionId: string): Promise<Buffer | null> {
+			if (!v.is(uuid, versionId)) {
+				return null;
+			}
+
 			const [row] = await db
 				.select({ bytes: versionFile.bytes })
 				.from(versionFile)
@@ -304,6 +316,10 @@ export function createReadModel(db: Database) {
 		},
 
 		async versionExists(versionId: string): Promise<boolean> {
+			if (!v.is(uuid, versionId)) {
+				return false;
+			}
+
 			const rows = await db
 				.select({ id: documentVersion.id })
 				.from(documentVersion)
@@ -313,21 +329,13 @@ export function createReadModel(db: Database) {
 		},
 
 		// Documents whose current version changed after `since` (the SSE fallback query).
-		async changedSince(since: Date): Promise<{ ids: string[]; latest: Date | null }> {
+		async changedSince(since: Date): Promise<{ ids: string[] }> {
 			const rows = await db
-				.selectDistinct({ documentId: documentVersion.documentId, updatedAt: documentVersion.updatedAt })
+				.selectDistinct({ documentId: documentVersion.documentId })
 				.from(documentVersion)
 				.where(gt(documentVersion.updatedAt, since));
 
-			let latest: Date | null = null;
-
-			for (const row of rows) {
-				if (latest === null || row.updatedAt > latest) {
-					latest = row.updatedAt;
-				}
-			}
-
-			return { ids: [...new Set(rows.map((row) => row.documentId))], latest };
+			return { ids: rows.map((row) => row.documentId) };
 		},
 	};
 }

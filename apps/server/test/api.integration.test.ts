@@ -68,6 +68,22 @@ describe("the API", () => {
 			expect(response.status).toBe(401);
 		});
 
+		it("refuses public sign-up", async () => {
+			const response = await server.app.request("/api/auth/sign-up/email", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ email: "intruder@example.com", password: "intruder-pass-1", name: "Intruder" }),
+			});
+
+			expect(response.status).toBe(400);
+		});
+
+		it("answers 404, not 500, for a version id that is not a uuid", async () => {
+			const response = await server.call("/versions/not-a-uuid");
+
+			expect(response.status).toBe(404);
+		});
+
 		it("accepts the bearer token from a curl sign-in", async () => {
 			const response = await server.call("/documents");
 

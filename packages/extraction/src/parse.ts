@@ -65,61 +65,67 @@ export async function parsePdf(bytes: Uint8Array): Promise<ParsedPdf> {
 	const items: TextItem[] = [];
 	const pageSizes: PageSize[] = [];
 
-	for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-		const page = await pdf.getPage(pageNumber);
-		const viewport = page.getViewport({ scale: 1 });
-		pageSizes.push({ width: viewport.width, height: viewport.height });
+	// A PDF can open and still fail on a broken page or stream; that is a parse failure
+	// too (permanent: the reviewer needs a readable file), never an internal error.
+	try {
+		for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+			const page = await pdf.getPage(pageNumber);
+			const viewport = page.getViewport({ scale: 1 });
+			pageSizes.push({ width: viewport.width, height: viewport.height });
 
-		const content = await page.getTextContent();
+			const content = await page.getTextContent();
 
-		const raw: RawItem[] = [];
+			const raw: RawItem[] = [];
 
-		for (const item of content.items) {
-			if (!("str" in item) || item.str.length === 0) {
-				continue;
-			}
-
-			// pdf.js's text matrix [a, b, c, d, e, f]: d is the vertical scale, e and f the origin.
-			const matrix: unknown[] = item.transform;
-			const scaleY = Number(matrix[3] ?? 0);
-			raw.push({
-				str: item.str,
-				x: Number(matrix[4] ?? 0),
-				y: Number(matrix[5] ?? 0),
-				w: item.width,
-				h: item.height > 0 ? item.height : Math.abs(scaleY),
-			});
-		}
-
-		if (pageNumber > 1) {
-			text += PAGE_SEPARATOR;
-		}
-
-		const lines = groupLines(raw);
-
-		for (const [lineIndex, line] of lines.entries()) {
-			if (lineIndex > 0) {
-				text += "\n";
-			}
-
-			let previous: RawItem | undefined;
-
-			for (const item of line) {
-				if (previous) {
-					const gap = item.x - (previous.x + previous.w);
-					const touchingSpace = /\s$/u.test(previous.str) || /^\s/u.test(item.str);
-
-					if (gap > Math.max(item.h, 1) * WORD_GAP_FACTOR && !touchingSpace) {
-						text += " ";
-					}
+			for (const item of content.items) {
+				if (!("str" in item) || item.str.length === 0) {
+					continue;
 				}
 
-				const start = text.length;
-				text += item.str;
-				items.push({ page: pageNumber - 1, start, end: text.length, x: item.x, y: item.y, w: item.w, h: item.h });
-				previous = item;
+				// pdf.js's text matrix [a, b, c, d, e, f]: d is the vertical scale, e and f the origin.
+				const matrix: unknown[] = item.transform;
+				const scaleY = Number(matrix[3] ?? 0);
+				raw.push({
+					str: item.str,
+					x: Number(matrix[4] ?? 0),
+					y: Number(matrix[5] ?? 0),
+					w: item.width,
+					h: item.height > 0 ? item.height : Math.abs(scaleY),
+				});
+			}
+
+			if (pageNumber > 1) {
+				text += PAGE_SEPARATOR;
+			}
+
+			const lines = groupLines(raw);
+
+			for (const [lineIndex, line] of lines.entries()) {
+				if (lineIndex > 0) {
+					text += "\n";
+				}
+
+				let previous: RawItem | undefined;
+
+				for (const item of line) {
+					if (previous) {
+						const gap = item.x - (previous.x + previous.w);
+						const touchingSpace = /\s$/u.test(previous.str) || /^\s/u.test(item.str);
+
+						if (gap > Math.max(item.h, 1) * WORD_GAP_FACTOR && !touchingSpace) {
+							text += " ";
+						}
+					}
+
+					const start = text.length;
+					text += item.str;
+					items.push({ page: pageNumber - 1, start, end: text.length, x: item.x, y: item.y, w: item.w, h: item.h });
+					previous = item;
+				}
 			}
 		}
+	} catch (error) {
+		throw new ExtractionError("parse", `The PDF could not be read: ${String(error)}`, { permanent: true });
 	}
 
 	if (text.trim().length === 0) {

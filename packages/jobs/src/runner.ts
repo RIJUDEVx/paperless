@@ -20,6 +20,8 @@ export function createRunner(options: RunnerOptions) {
 	const { ledger, publisher, llm, workerId } = options;
 	const heartbeatMs = options.heartbeatMs ?? 15_000;
 	const running = new Map<string, Running>();
+	// Set on SIGTERM: no new claim starts, and a claim already in flight is interrupted.
+	let stopping = false;
 
 	async function status(claim: Claim, next: "extracting" | "extracted" | "failed"): Promise<void> {
 		await publisher.publish({ kind: "status", documentId: claim.documentId, versionId: claim.versionId, status: next });
@@ -80,9 +82,22 @@ export function createRunner(options: RunnerOptions) {
 
 	return {
 		run: async (attemptId: string): Promise<void> => {
+			if (stopping) {
+				return;
+			}
+
 			const claim = await ledger.claim(attemptId, workerId);
 
 			if (claim === null) {
+				return;
+			}
+
+			// SIGTERM arrived while the claim was in flight: give it straight back.
+			if (stopping) {
+				if (await ledger.interrupt(claim)) {
+					await status(claim, "failed");
+				}
+
 				return;
 			}
 
@@ -113,6 +128,7 @@ export function createRunner(options: RunnerOptions) {
 
 		// SIGTERM: give up every running attempt and say so before the process exits.
 		interruptAll: async (): Promise<void> => {
+			stopping = true;
 			await Promise.all(
 				Array.from(running.values(), async ({ claim, controller }) => {
 					controller.abort();

@@ -27,6 +27,8 @@ const hubMessage = v.custom<HubMessage>((input) =>
 
 let state = EMPTY;
 let source: EventSource | null = null;
+let reopenTimer: ReturnType<typeof setTimeout> | undefined;
+const REOPEN_MS = 2000;
 const listeners = new Set<() => void>();
 
 function update(next: Partial<LiveState>): void {
@@ -70,6 +72,20 @@ function open(): void {
 	});
 	source.addEventListener("error", () => {
 		update({ connected: false });
+
+		// EventSource retries a dropped connection itself, but gives up for good after a
+		// non-200 answer (the proxy's 503 while the server restarts). Reopen it then.
+		if (source?.readyState === EventSource.CLOSED) {
+			source.close();
+			source = null;
+			reopenTimer = setTimeout(() => {
+				reopenTimer = undefined;
+
+				if (listeners.size > 0 && source === null) {
+					open();
+				}
+			}, REOPEN_MS);
+		}
 	});
 
 	for (const type of ["snapshot", "document", "step"] as const) {
@@ -94,6 +110,8 @@ function subscribe(listener: () => void): () => void {
 		listeners.delete(listener);
 
 		if (listeners.size === 0) {
+			clearTimeout(reopenTimer);
+			reopenTimer = undefined;
 			source?.close();
 			source = null;
 			state = EMPTY;

@@ -9,9 +9,17 @@ const compose = fileURLToPath(new URL("../../../docker-compose.yml", import.meta
 const EMULATOR = process.env.E2E_EMULATOR_URL ?? "http://localhost:4014";
 export const FIXTURES = fileURLToPath(new URL("../../../fixtures/documents/", import.meta.url));
 
-// Restarts one compose service the way a grader would (`docker compose restart`).
+// Restarts, stops or starts one compose service the way a grader would.
 export function restart(service: "worker" | "server"): void {
 	execFileSync("docker", ["compose", "-f", compose, "restart", service], { stdio: "ignore" });
+}
+
+export function stop(service: "server"): void {
+	execFileSync("docker", ["compose", "-f", compose, "stop", service], { stdio: "ignore" });
+}
+
+export function start(service: "server"): void {
+	execFileSync("docker", ["compose", "-f", compose, "up", "-d", "--wait", service], { stdio: "ignore" });
 }
 
 type Rule = {

@@ -1,4 +1,4 @@
-import { createAuth } from "@paperless/auth";
+import { createAuth, createReviewer } from "@paperless/auth";
 import { startTestDatabase } from "@paperless/db/test-database";
 import type { TestDatabase } from "@paperless/db/test-database";
 import { llmConfigFromEnv } from "@paperless/extraction";
@@ -60,7 +60,7 @@ export async function startServer(options: { redisUrl?: string; degradedMs?: num
 	const app = createApp(deps);
 
 	await deps.hub.start();
-	await auth.api.signUpEmail({ body: REVIEWER });
+	await createReviewer(auth, REVIEWER);
 
 	const signIn = await app.request("/api/auth/sign-in/email", {
 		method: "POST",

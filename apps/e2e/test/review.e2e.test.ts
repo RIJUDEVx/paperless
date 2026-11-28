@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { resetEmulator, restart, setEmulatorRules, signIn, upload } from "./stack.ts";
+import { resetEmulator, restart, setEmulatorRules, signIn, start, stop, upload } from "./stack.ts";
 
 test.afterEach(async () => {
 	await resetEmulator();
@@ -78,5 +78,22 @@ test("restarting the server shows the reconnect banner until the stream is back"
 	restart("server");
 
 	await expect(page.getByText("Connection to the server lost")).toBeVisible();
+	await expect(page.getByText("Connection to the server lost")).toBeHidden({ timeout: 60_000 });
+});
+
+test("live updates come back after the server is down long enough for the stream to give up", async ({ page }) => {
+	await signIn(page);
+
+	const refused = page.waitForResponse(
+		(response) => response.url().endsWith("/api/events") && response.status() === 503,
+	);
+
+	stop("server");
+	await refused;
+
+	await expect(page.getByText("Connection to the server lost")).toBeVisible();
+
+	start("server");
+
 	await expect(page.getByText("Connection to the server lost")).toBeHidden({ timeout: 60_000 });
 });

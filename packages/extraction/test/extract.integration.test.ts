@@ -143,6 +143,31 @@ describe("extraction", () => {
 			expect(values[field]).toMatchObject({ value: null, gapKind: "value_not_in_evidence" });
 		});
 
+		it("keeps a date the model wrote with an abbreviated month, and marks a value with no quote unproven", async () => {
+			const parsed = await parsePdf(fixture("invoice-001.pdf"));
+			await emulator.setRules([
+				{
+					id: "abbreviated",
+					match: { textContains: "$5,230.29" },
+					reply: [
+						{
+							type: "object",
+							value: answers("invoice", {
+								due_date: { value: "Oct 14, 2025", evidence: "Due Date: 2025-10-14" },
+								invoice_number: { value: "INV-2025-0847", evidence: null },
+							}),
+						},
+					],
+				},
+			]);
+
+			const extraction = await extractValues({ parsed, documentType: "invoice", llm });
+			const values = byField(extraction.values);
+
+			expect(values.due_date?.value).toBe("2025-10-14");
+			expect(values.invoice_number).toMatchObject({ value: null, gapKind: "evidence_not_verbatim" });
+		});
+
 		it("fails a reply that leaves a field out as invalid output", async () => {
 			const parsed = await parsePdf(fixture("invoice-001.pdf"));
 			const value = answers("invoice", {});

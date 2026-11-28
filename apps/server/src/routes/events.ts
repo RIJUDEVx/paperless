@@ -21,37 +21,41 @@ export function eventRoutes(deps: Deps) {
 			const bell = new EventTarget();
 			const closed = new AbortController();
 
+			// Registered before anything awaits, so a client that leaves during the
+			// snapshot read still ends the loop and leaves the hub.
+			stream.onAbort(() => {
+				closed.abort();
+			});
+
 			const connection = await deps.hub.connect((message) => {
 				outbox.push(message);
 				bell.dispatchEvent(new Event("message"));
 			});
 
-			stream.onAbort(() => {
-				closed.abort();
-			});
+			try {
+				await stream.writeSSE({ event: connection.first.type, data: JSON.stringify(connection.first) });
 
-			await stream.writeSSE({ event: connection.first.type, data: JSON.stringify(connection.first) });
+				while (!closed.signal.aborted && !stream.aborted) {
+					const message = outbox.shift();
 
-			while (!closed.signal.aborted) {
-				const message = outbox.shift();
+					if (message !== undefined) {
+						await stream.writeSSE({ event: message.type, data: JSON.stringify(message) });
+						continue;
+					}
 
-				if (message !== undefined) {
-					await stream.writeSSE({ event: message.type, data: JSON.stringify(message) });
-					continue;
+					const quiet = await once(bell, "message", {
+						signal: AbortSignal.any([closed.signal, AbortSignal.timeout(HEARTBEAT_MS)]),
+					})
+						.then(() => false)
+						.catch(() => true);
+
+					if (quiet && !closed.signal.aborted) {
+						await stream.write(": heartbeat\n\n");
+					}
 				}
-
-				const quiet = await once(bell, "message", {
-					signal: AbortSignal.any([closed.signal, AbortSignal.timeout(HEARTBEAT_MS)]),
-				})
-					.then(() => false)
-					.catch(() => true);
-
-				if (quiet && !closed.signal.aborted) {
-					await stream.write(": heartbeat\n\n");
-				}
+			} finally {
+				connection.disconnect();
 			}
-
-			connection.disconnect();
 		});
 	});
 }

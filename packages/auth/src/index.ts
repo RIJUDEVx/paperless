@@ -18,7 +18,8 @@ export function createAuth(env: AuthConfig, database: Database) {
 	return betterAuth({
 		database: drizzleAdapter(database, { provider: "pg", schema }),
 		trustedOrigins: [env.BETTER_AUTH_URL, ...(env.TRUSTED_ORIGINS ?? [])],
-		emailAndPassword: { enabled: true },
+		// No public sign-up: reviewers are provisioned (the seed creates the demo reviewer).
+		emailAndPassword: { enabled: true, disableSignUp: true },
 		secret: env.BETTER_AUTH_SECRET,
 		baseURL: env.BETTER_AUTH_URL,
 		plugins: [bearer()],
@@ -26,5 +27,37 @@ export function createAuth(env: AuthConfig, database: Database) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+// Provisions a reviewer with an email and password, the way sign-up would. Public
+// sign-up is off, so this is the only way an account comes to exist. False when the
+// email is already taken.
+export async function createReviewer(
+	auth: Auth,
+	reviewer: { email: string; password: string; name: string },
+): Promise<boolean> {
+	const context = await auth.$context;
+
+	if ((await context.internalAdapter.findUserByEmail(reviewer.email)) !== null) {
+		return false;
+	}
+
+	const user = await context.internalAdapter.createUser(
+		{
+			email: reviewer.email,
+			name: reviewer.name,
+			emailVerified: true,
+		},
+		{ method: "email-password" },
+	);
+
+	await context.internalAdapter.linkAccount({
+		userId: user.id,
+		providerId: "credential",
+		accountId: user.id,
+		password: await context.password.hash(reviewer.password),
+	});
+
+	return true;
+}
 
 export type Session = Auth["$Infer"]["Session"];

@@ -19,17 +19,24 @@ const MONTHS = [
 	"december",
 ];
 
-const NUMBER_TOKEN = /\d[\d,]*(?:\.\d+)?/gu;
-const MONTH_PATTERN = MONTHS.join("|");
-const ISO_DATE = /\b(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})\b/gu;
+// A number as written: an optional minus (also before a currency sign), then digits.
+const NUMBER_TOKEN = /(?<sign>-)?\$?(?<digits>\d[\d,]*(?:\.\d+)?)/gu;
+
+// Full month names and their usual abbreviations ("Sept", "Sep.", "Mar").
+const MONTH_PATTERN = MONTHS.map(
+	(month) => `${month.slice(0, 3)}(?:${month.slice(3)}|${month === "september" ? "t" : ""})?`,
+).join("|");
+
+const ORDINAL = "(?:st|nd|rd|th)?";
+const ISO_DATE = /\b(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})\b/gu;
 
 const MONTH_DAY_YEAR = new RegExp(
-	`\\b(?<monthName>${MONTH_PATTERN})\\.?\\s+(?<day>\\d{1,2}),?\\s+(?<year>\\d{4})\\b`,
+	`\\b(?<monthName>${MONTH_PATTERN})\\.?\\s+(?<day>\\d{1,2})${ORDINAL},?\\s+(?<year>\\d{4})\\b`,
 	"giu",
 );
 
 const DAY_MONTH_YEAR = new RegExp(
-	`\\b(?<day>\\d{1,2})\\s+(?<monthName>${MONTH_PATTERN})\\.?,?\\s+(?<year>\\d{4})\\b`,
+	`\\b(?<day>\\d{1,2})${ORDINAL}\\s+(?:of\\s+)?(?<monthName>${MONTH_PATTERN})\\.?,?\\s+(?<year>\\d{4})\\b`,
 	"giu",
 );
 
@@ -41,7 +48,9 @@ function toIso(groups: Record<string, string | undefined> | undefined): string |
 	const year = Number(groups?.year);
 
 	const month =
-		groups?.monthName === undefined ? Number(groups?.month) : MONTHS.indexOf(groups.monthName.toLowerCase()) + 1;
+		groups?.monthName === undefined
+			? Number(groups?.month)
+			: MONTHS.findIndex((name) => name.startsWith(groups.monthName?.slice(0, 3).toLowerCase() ?? "")) + 1;
 
 	const day = Number(groups?.day);
 	const date = new Date(Date.UTC(year, month - 1, day));
@@ -71,7 +80,11 @@ function datesIn(text: string): string[] {
 }
 
 function numbersIn(text: string): number[] {
-	return Array.from(text.matchAll(NUMBER_TOKEN), (match) => Number(match[0].replaceAll(",", "")));
+	return Array.from(text.replaceAll("\u2212", "-").matchAll(NUMBER_TOKEN), (match) => {
+		const magnitude = Number((match.groups?.digits ?? "").replaceAll(",", ""));
+
+		return match.groups?.sign === undefined ? magnitude : -magnitude;
+	});
 }
 
 // Turns the model's value into the stored canonical form, or null when it is not a

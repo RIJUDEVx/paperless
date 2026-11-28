@@ -16,6 +16,8 @@ export type HubMessage =
 
 export type HubClient = (message: HubMessage) => void;
 
+const LOOKBACK_MS = 5000;
+
 export type HubOptions = {
 	readModel: ReadModel;
 	redisUrl: string;
@@ -36,6 +38,8 @@ export function createHub(options: HubOptions) {
 	let healthy = false;
 	let since = new Date();
 	let flushing: Promise<void> | null = null;
+	// What each document looked like when last pushed, so the fallback never repeats it.
+	const lastSent = new Map<string, string>();
 
 	function broadcast(message: HubMessage): void {
 		for (const client of clients) {
@@ -52,7 +56,12 @@ export function createHub(options: HubOptions) {
 		}
 
 		for (const document of await readModel.summaries(ids)) {
-			broadcast({ type: "document", document });
+			const fingerprint = JSON.stringify(document);
+
+			if (lastSent.get(document.id) !== fingerprint) {
+				lastSent.set(document.id, fingerprint);
+				broadcast({ type: "document", document });
+			}
 		}
 	}
 
@@ -77,15 +86,26 @@ export function createHub(options: HubOptions) {
 	async function connectRedis(): Promise<void> {
 		try {
 			await subscriber.connect();
-			await subscriber.subscribe(EVENTS_CHANNEL);
 		} catch (error) {
 			// ioredis keeps reconnecting; the fallback query covers the gap meanwhile.
 			options.onError?.(error instanceof Error ? error : new Error(String(error)));
 		}
 	}
 
+	// Subscribes on every ready, not once after connect: if Redis was down at startup the
+	// first connect fails, and only a later ready can subscribe (ioredis re-subscribes only
+	// channels it already had).
+	async function subscribe(): Promise<void> {
+		try {
+			await subscriber.subscribe(EVENTS_CHANNEL);
+			healthy = true;
+		} catch (error) {
+			options.onError?.(error instanceof Error ? error : new Error(String(error)));
+		}
+	}
+
 	subscriber.on("ready", () => {
-		healthy = true;
+		void subscribe();
 	});
 	subscriber.on("close", () => {
 		healthy = false;
@@ -115,8 +135,11 @@ export function createHub(options: HubOptions) {
 			}
 
 			try {
-				const changed = await readModel.changedSince(since);
-				since = changed.latest ?? since;
+				// Looks back a few seconds past the last tick: a transaction that started
+				// earlier can commit later with an older updated_at. Repeats are filtered in flush.
+				const tick = await readModel.databaseNow();
+				const changed = await readModel.changedSince(new Date(since.getTime() - LOOKBACK_MS));
+				since = tick;
 
 				for (const id of changed.ids) {
 					schedule(id);
@@ -140,14 +163,21 @@ export function createHub(options: HubOptions) {
 		// Registers a stream and returns its first message: every document as it is now.
 		async connect(client: HubClient): Promise<{ first: HubMessage; disconnect: () => void }> {
 			clients.add(client);
-			const documents = await readModel.listDocuments();
 
-			return {
-				first: { type: "snapshot", documents },
-				disconnect: () => {
-					clients.delete(client);
-				},
+			const disconnect = (): void => {
+				clients.delete(client);
+
+				if (clients.size === 0) {
+					lastSent.clear();
+				}
 			};
+
+			try {
+				return { first: { type: "snapshot", documents: await readModel.listDocuments() }, disconnect };
+			} catch (error) {
+				disconnect();
+				throw error;
+			}
 		},
 
 		isHealthy: (): boolean => healthy,

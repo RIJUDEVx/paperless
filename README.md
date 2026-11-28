@@ -21,7 +21,7 @@ That one command starts Postgres, Redis, the AI emulator, the server, the worker
 
 ### API with curl
 
-Every endpoint needs a session. Sign in and keep the bearer token:
+Every endpoint needs a session. Public sign-up is off: reviewer accounts are provisioned, and `docker compose up` creates the demo reviewer. Sign in and keep the bearer token:
 
 ```sh
 TOKEN=$(curl -s -D - -o /dev/null http://localhost:3000/api/auth/sign-in/email \
