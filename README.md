@@ -51,7 +51,7 @@ curl -s http://localhost:3000/documents/doc-invoice-001/versions -H "authorizati
 | `GET` | `/documents`, `/documents/:id` | The current version (the highest number), its status, and its values once `extracted`. A failed version carries `failureKind`, `failureReason` and `action` (`resume`, `retry` or `upload_new`). |
 | `GET` | `/documents/:id/progress` | Counts of pending, approved, corrected and carried-over values, plus gaps by class. |
 | `GET` | `/documents/:id/versions`, `/versions/:id` | Version history. A version includes its attempts with each one's prompt and raw response. |
-| `POST` | `/versions/:id/retry` | Retries or resumes a `failed` version. Answers 409 for any other status. |
+| `POST` | `/versions/:id/retry` | Retries or resumes a document's latest version when it is `failed`. Answers 409 otherwise (an older failed version offers no action). |
 | `POST` | `/documents/:id/versions` | multipart `file`: a revised PDF of the same document type. 201 `queued`; 409 while the current version is `queued` or `extracting`. |
 | `POST` | `/values/:id/review` | `{"verdict":"approve"}` or `{"verdict":"correct","value":"…","note":"…"}`. Only values of the current, extracted version; 409 otherwise, 400 for a correction without a value. |
 | `GET` | `/events` | Server-sent events: a snapshot, then every change. |

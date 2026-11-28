@@ -358,6 +358,14 @@ export function createReadModel(db: Database) {
 				.where(eq(extractionAttempt.versionId, versionId))
 				.orderBy(asc(extractionAttempt.attemptNo));
 
+			const [newest] = await db
+				.select({ number: documentVersion.number })
+				.from(documentVersion)
+				.where(eq(documentVersion.documentId, version.documentId))
+				.orderBy(desc(documentVersion.number))
+				.limit(1);
+
+			const isLatest = newest?.number === version.number;
 			const values = version.status === "extracted" ? await valuesOf([versionId]) : [];
 
 			// Every review, oldest first: the latest is the value's current one (R20).
@@ -392,7 +400,8 @@ export function createReadModel(db: Database) {
 				status: version.status,
 				failureKind: version.failureKind,
 				failureReason: version.failureReason,
-				action: actionFor(version.status, version.failureKind),
+				// Only the latest version can run again, so an older failed one offers nothing.
+				action: isLatest ? actionFor(version.status, version.failureKind) : null,
 				parsedText: version.parsedText,
 				values: values.map((each) => ({
 					...toValueView(each),

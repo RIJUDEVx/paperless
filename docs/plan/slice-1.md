@@ -40,7 +40,7 @@ Every requirement the brief states, plus the ones the review showed it implies. 
 | R30 | README: run + first click (incl. curl sign-in), layout and why, schema and why, Redis/Postgres coordination and failure, open decisions → ADRs, cuts, 10,000-document changes, why Hono | S3 | review |
 | R31 | Agent session logs as a public gist; optional video | S3 | links open in a private window |
 | R32 | Deploy if able; share the link | S3 optional | link |
-| R33 | A `failed` version is retryable from UI and API: `POST /versions/:id/retry`, 409 unless `failed`. An interrupted version shows **Resume ▶** and reuses its checkpoints (D25–D27) | S1 | integration + e2e |
+| R33 | A `failed` version is retryable from UI and API: `POST /versions/:id/retry`, 409 unless it is the latest version and `failed`. An interrupted version shows **Resume ▶** and reuses its checkpoints (D25–D27) | S1 | integration + e2e |
 | R34 | Upload validation: type ∈ the three types (422), file present (400), `%PDF-` signature (415), ≤ 10 MB (413) | S1 | integration |
 
 ## 2. Decisions
@@ -114,7 +114,7 @@ Compose services: `postgres`, `redis` (healthcheck, `--maxmemory-policy noevicti
 | GET | `/documents/:id/versions` | Version summaries (number, status, createdAt) |
 | GET | `/versions/:id` | One version: status, values, attempts (state, model, timings, error), parsed text |
 | GET | `/versions/:id/pdf` | The PDF bytes, for the later highlight |
-| POST | `/versions/:id/retry` | 202; 409 unless `failed`. Resumes from checkpoints when the failure was `interrupted` |
+| POST | `/versions/:id/retry` | 202; 409 unless it is the latest version and `failed`. Resumes from checkpoints when the failure was `interrupted` |
 | GET | `/events` | SSE: snapshot on connect, then one snapshot per change; `step` sub-events while extracting; an interruption arrives as a snapshot with `failureKind: "interrupted"` |
 | POST | `/documents/:id/versions` | S2; 409 while the current version is `queued` or `extracting` |
 | POST | `/values/:id/review` | S2 |

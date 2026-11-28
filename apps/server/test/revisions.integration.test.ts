@@ -189,8 +189,11 @@ describe("a revised version", () => {
 
 		const retry = await server.call(`/versions/${lease.versionId}/retry`, { method: "POST" });
 
+		const old = await server.client.versions[":id"].$get({ param: { id: lease.versionId } });
+
 		expect(second.status).toBe(201);
 		expect(retry.status).toBe(409);
+		await expect(old.json()).resolves.toMatchObject({ status: "failed", action: null });
 	});
 
 	it("refuses a new version while the current one is still extracting", async () => {
@@ -206,5 +209,71 @@ describe("a revised version", () => {
 
 		expect(third.status).toBe(201);
 		expect(again.status).toBe(409);
+	});
+});
+
+// The revised invoice repeats the issue date in a new sentence ("supersedes the version
+// issued on 2025-09-14"). Same value, different passage: the approval was for a value
+// backed by the labelled line, so it must not move to the narrative one (ADR-0005).
+describe("a new version that quotes a different passage for an unchanged value", () => {
+	let server: ServerHarness;
+
+	beforeAll(async () => {
+		server = await startServer();
+
+		return server.stop;
+	});
+
+	it("sends the value back to pending, beside its previous value and review", async () => {
+		const upload = await server.call("/documents", { method: "POST", body: pdfForm(fixture("invoice-001.pdf")) });
+		const created = v.parse(createdBody, await upload.json());
+		await extract(server, created.versionId);
+		const first = byField(await getDocument(server, created.documentId));
+		await reviewValue(server, first.issue_date?.id ?? "", { verdict: "approve" });
+		await server.emulator.setRules([
+			{
+				id: "narrative-issue-date",
+				match: { textContains: "$6,126.45" },
+				reply: [
+					{
+						type: "object",
+						value: {
+							invoice_number: {
+								found: true,
+								value: "INV-2025-0847",
+								evidence: "Invoice Number: INV-2025-0847",
+								gap_reason: null,
+							},
+							issue_date: { found: true, value: "2025-09-14", evidence: "issued on 2025-09-14", gap_reason: null },
+							due_date: { found: true, value: "2025-11-13", evidence: "Due Date: 2025-11-13", gap_reason: null },
+							vendor_name: {
+								found: true,
+								value: "MERIDIAN OFFICE SUPPLIES LLC",
+								evidence: "MERIDIAN OFFICE SUPPLIES LLC",
+								gap_reason: null,
+							},
+							total_amount: { found: true, value: "6126.45", evidence: "Total Due: $6,126.45", gap_reason: null },
+						},
+					},
+				],
+			},
+		]);
+
+		const second = await server.call(`/documents/${created.documentId}/versions`, {
+			method: "POST",
+			body: pdfForm(fixture("invoice-001.v2.pdf"), {}),
+		});
+
+		await extract(server, v.parse(createdBody, await second.json()).versionId);
+
+		const revisedValues = byField(await getDocument(server, created.documentId));
+
+		expect(revisedValues.issue_date).toMatchObject({
+			value: "2025-09-14",
+			evidence: "issued on 2025-09-14",
+			status: "pending",
+			changed: true,
+			previous: { value: "2025-09-14", review: { verdict: "approved" } },
+		});
 	});
 });
