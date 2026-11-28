@@ -213,3 +213,13 @@ Unit (allowed exceptions): normalisation + `normToRaw` round-trip property; stri
 E2E (Playwright on compose): sign in, see the three seeded documents reach `extracted`, open one and see values and a gap with its class badge, upload a PDF and watch the status change live, force a failure and retry, `docker compose restart worker` mid-extraction and see **Resume ▶** appear, press it and reach `extracted`, restart the server and see the reconnect banner clear.
 
 S2 adds: v2 upload → exactly `{due_date, total_amount}` pending, three carried over; history queryable.
+
+## 9. Deviations found while building
+
+| Plan said | Built | Why |
+|---|---|---|
+| An omitted field becomes a `not_returned` gap (§5) | Anthropic's strict schema requires every field, so a reply missing one fails validation as `invalid_output` (retryable). `not_returned` stays for a reused response that lacks a field | The SDK validates the whole object; a partial reply is malformed, not a gap |
+| Fallback query covers only watched, non-terminal documents (D18) | One indexed query over every document changed since the last tick, only while a stream is open | Each tab streams every document, so "watched" is all of them; noted as a scale limit in the README |
+| `failure_kind` set (§4) | Also used for interruptions (`interrupted`) and parse failures, which drive the `resume` / `upload_new` actions | As planned in D25–D28 |
+| Lease expiry tested by waiting | `ledger.sweepExpired(lookaheadSeconds)` moves time explicitly in tests | Repo rule: no fixed sleeps in tests |
+| Better Auth rate limits | E2E signs in once and shares the session | Sign-in is limited to three per ten seconds in production; behind the web proxy every browser shares one IP (README, known limits) |
