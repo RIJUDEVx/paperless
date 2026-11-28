@@ -3,6 +3,7 @@ import type { Ledger, JobQueue, Publisher } from "@paperless/jobs";
 
 import type { Hub } from "#/hub.ts";
 import type { ReadModel } from "#/read-model.ts";
+import type { Reviews } from "#/reviews.ts";
 
 export type Deps = {
 	auth: Auth;
@@ -10,6 +11,7 @@ export type Deps = {
 	queue: JobQueue;
 	publisher: Publisher;
 	readModel: ReadModel;
+	reviews: Reviews;
 	hub: Hub;
 };
 

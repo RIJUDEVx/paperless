@@ -2,7 +2,7 @@
 
 A PDF goes in, an LLM extracts the fields its document type expects, each with a verbatim evidence quote, and a reviewer checks every value against that quote. This is the Lomi Labs take-home ([brief](https://github.com/Lomi-Labs/take-home-assignment/blob/main/README.md)). Domain terms are in [GLOSSARY.md](./GLOSSARY.md).
 
-**Status:** slice 1 is built: upload, extraction, live status, reading values and gaps, crash and `FLUSHALL` recovery, retry and resume. Slice 2 (review actions, new versions, carry-over) is not built yet. The [requirements tracker](./docs/plan/slice-1.md) lists every requirement in the brief and which slice covers it.
+**Status:** both slices are built. Slice 1: upload, extraction, live status, values and gaps, crash and `FLUSHALL` recovery, retry and resume. Slice 2: review (approve or correct), revised versions, and carry-over of unchanged reviews. The [requirements tracker](./docs/plan/slice-1.md) lists every requirement in the brief.
 
 ## Run it
 
@@ -15,7 +15,9 @@ That one command starts Postgres, Redis, the AI emulator, the server, the worker
 1. Open <http://localhost:3001>. The sign-in form is prefilled with the demo reviewer (`reviewer@paperless.local` / `paperless-review`); press **Sign In**.
 2. The three seeded documents reach `extracted` within seconds. Open the **market report**: every value sits beside its evidence, and `median_household_income` is a gap of class **absent**, because the report never states it.
 3. Upload one of the PDFs in `fixtures/documents/` with its document type, e.g. the revised invoice `invoice-001.v2.pdf`. The page shows the extraction status and the current step live. The emulator only knows the sample documents; any other PDF needs `ANTHROPIC_API_KEY` (below), or it fails visibly as an LLM error.
-4. Try a crash: start an upload, then run `docker compose restart worker`. The page shows **Resume ▶**. Press it, and extraction continues without parsing the PDF again.
+4. Review: **Approve** each value of the invoice you uploaded, or **Correct** one with a value and a note.
+5. Upload a revision: on the same page, choose `invoice-001.v2.pdf` under **New version**. After extraction, exactly the due date and the total wait for review, each beside its previous value and review. The other three show **carried over**.
+6. Try a crash: start an upload, then run `docker compose restart worker`. The page shows **Resume ▶**. Press it, and extraction continues without parsing the PDF again.
 
 **Real LLM.** By default the worker talks to the [`emulate`](https://emulate.dev/docs/ai) AI emulator, which answers with scripted replies for the sample documents. To use the real Anthropic API instead, run `ANTHROPIC_API_KEY=sk-... docker compose up`. Each version shows the provider and model that extracted it.
 
@@ -34,6 +36,13 @@ curl -s http://localhost:3000/documents -H "authorization: Bearer $TOKEN" \
   -F type=invoice -F file=@fixtures/documents/invoice-001.pdf
 curl -s http://localhost:3000/documents/doc-invoice-001 -H "authorization: Bearer $TOKEN"
 curl -s http://localhost:3000/documents/doc-invoice-001/progress -H "authorization: Bearer $TOKEN"
+
+# review a value (ids come from GET /documents/:id)
+curl -s http://localhost:3000/values/<value-id>/review -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"verdict":"correct","value":"2025-10-15","note":"typo"}'
+# upload a revised version
+curl -s http://localhost:3000/documents/doc-invoice-001/versions -H "authorization: Bearer $TOKEN" \
+  -F file=@fixtures/documents/invoice-001.v2.pdf
 ```
 
 | Method | Path | |
@@ -43,6 +52,8 @@ curl -s http://localhost:3000/documents/doc-invoice-001/progress -H "authorizati
 | `GET` | `/documents/:id/progress` | Counts of pending, approved, corrected and carried-over values, plus gaps by class. |
 | `GET` | `/documents/:id/versions`, `/versions/:id` | Version history. A version includes its attempts with each one's prompt and raw response. |
 | `POST` | `/versions/:id/retry` | Retries or resumes a `failed` version. Answers 409 for any other status. |
+| `POST` | `/documents/:id/versions` | multipart `file`: a revised PDF of the same document type. 201 `queued`; 409 while the current version is `queued` or `extracting`. |
+| `POST` | `/values/:id/review` | `{"verdict":"approve"}` or `{"verdict":"correct","value":"…","note":"…"}`. Only values of the current, extracted version; 409 otherwise, 400 for a correction without a value. |
 | `GET` | `/events` | Server-sent events: a snapshot, then every change. |
 
 ## Repository layout
@@ -84,7 +95,11 @@ The backend runs its TypeScript directly on Node's type stripping. There is no b
 - **`value`**: one row per field per version, `unique(version_id, field)`.
   - A value is either data with its evidence, or a gap with a kind and a reason.
   - It also stores the model's raw value, an ambiguity flag, and evidence locations: character ranges plus one box per line, as page fractions.
-- **Slice 2 additions:** reviews reference values. A correction sits beside the extracted value and never replaces it, so every stored value keeps its verbatim evidence and history stays append-only.
+- **`value`** also links its predecessor: `previous_value_id` (the same field in the newest earlier extracted version) and `changed` (whether its evidence or value differs, per ADR-0005).
+- **`review`**: append-only verdicts on a value, either `approved`, or `corrected` with `corrected_value` and an optional note. A value's latest review is its current one.
+  - A correction sits beside the extracted value and never replaces it, so every stored value keeps its verbatim evidence.
+  - A carried-over review is a new row pointing at the review it copies (`carried_from_review_id`), so earlier versions keep their own reviews untouched.
+  - A value's status follows from its latest review: **pending** (none), **approved**, **corrected**, or **carried over**. Progress counts these four as a partition.
 
 ## How extraction is coordinated
 
@@ -137,7 +152,9 @@ Evidence that matches in more than one place keeps up to five locations and is f
 | Poll, stream or refresh | SSE with Redis push and a Postgres fallback | Statuses change while a reviewer watches; [ADR-0001](./docs/adr/0001-sse-redis-push-postgres-fallback.md). |
 | Redis/Postgres line | Postgres holds every fact; Redis only wakes workers up | `FLUSHALL` must lose nothing; [ADR-0002](./docs/adr/0002-postgres-job-ledger.md). |
 | Correction model | Beside the value, never replacing it | Every stored value keeps verifiable evidence. |
-| New version while extracting | **Reject** with 409 (slice 2 endpoint). The UI shows a progress screen meanwhile. | The simplest rule that cannot mix versions. |
+| New version while extracting | **Reject** with 409. The UI shows a progress screen and disables the version upload meanwhile. | The simplest rule that cannot mix versions or compare against an unfinished one. |
+| What "unchanged" means | Same evidence passage (normalised like the verbatim check) **and** same value; never location | The revised invoice moves every line down; [ADR-0005](./docs/adr/0005-carry-over-by-evidence-and-value.md). |
+| Which values are reviewable | Only the current, extracted version's | Earlier versions' reviews are history that carry-over reads. |
 | Parsed text: store or re-parse | Store once, never change | Version N's checks always use version N's text. |
 | Crash recovery | Surface it as **interrupted**, resume on request | The reviewer sees what happened; resuming reuses checkpoints. |
 | Framework | Hono (the brief suggests Express, Nest or Fastify) | A typed client shared with the UI: a changed route breaks `pnpm check`. |
@@ -156,13 +173,7 @@ Integration tests run against real Postgres, Redis and AI emulator containers. T
 
 ## Cut for time and next steps
 
-**Slice 2 (not built):**
-- `POST /documents/:id/versions` (409 while extracting)
-- reviews
-- carry-over when evidence is unchanged
-- previous value shown beside a changed value
-
-The schema and API already leave room for all of these.
+**Cut:** a review history view in the UI (the API keeps every review), and keyboard review shortcuts.
 
 **Next:**
 - PDF rendering with evidence highlighted, using the stored boxes

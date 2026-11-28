@@ -1,0 +1,181 @@
+import { fixture } from "@paperless/testkit";
+import * as v from "valibot";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { DocumentView } from "#/client.ts";
+import type { ReviewInput } from "#/reviews.ts";
+
+import { pdfForm, startServer } from "./harness.ts";
+import type { ServerHarness } from "./harness.ts";
+
+const createdBody = v.object({ documentId: v.string(), versionId: v.string() });
+
+async function getDocument(server: ServerHarness, id: string): Promise<DocumentView> {
+	const response = await server.client.documents[":id"].$get({ param: { id } });
+
+	if (response.status !== 200) {
+		throw new Error(`GET /documents/${id} answered ${response.status}`);
+	}
+
+	return await response.json();
+}
+
+async function extract(server: ServerHarness, versionId: string): Promise<void> {
+	const response = await server.client.versions[":id"].$get({ param: { id: versionId } });
+
+	if (response.status !== 200) {
+		throw new Error(`GET /versions/${versionId} answered ${response.status}`);
+	}
+
+	const version = await response.json();
+	await server.runner.run(version.attempts.find((attempt) => attempt.state === "queued")?.id ?? "");
+}
+
+async function reviewValue(server: ServerHarness, valueId: string, body: ReviewInput): Promise<number> {
+	const response = await server.call(`/values/${valueId}/review`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+
+	return response.status;
+}
+
+function byField(document: DocumentView) {
+	return Object.fromEntries(document.values.map((each) => [each.field, each]));
+}
+
+// The brief's re-extraction requirement (R18–R22), on the real revised invoice: it changes
+// the due date and the total, moves every line down, and adds a sentence that repeats the
+// issue date. A reviewer must re-review exactly the two changed values.
+describe("a revised version", () => {
+	let server: ServerHarness;
+	let documentId: string;
+	let firstVersionId: string;
+	let firstValueIds: Record<string, string>;
+	let revised: DocumentView;
+
+	beforeAll(async () => {
+		server = await startServer();
+		const upload = await server.call("/documents", { method: "POST", body: pdfForm(fixture("invoice-001.pdf")) });
+		const created = v.parse(createdBody, await upload.json());
+		documentId = created.documentId;
+		firstVersionId = created.versionId;
+		await extract(server, firstVersionId);
+
+		const first = await getDocument(server, documentId);
+		firstValueIds = Object.fromEntries(first.values.map((each) => [each.field, each.id]));
+
+		for (const each of first.values) {
+			await reviewValue(
+				server,
+				each.id,
+				each.field === "vendor_name"
+					? { verdict: "correct", value: "Meridian Office Supplies LLC", note: "Title case" }
+					: { verdict: "approve" },
+			);
+		}
+
+		const second = await server.call(`/documents/${documentId}/versions`, {
+			method: "POST",
+			body: pdfForm(fixture("invoice-001.v2.pdf"), {}),
+		});
+
+		const secondVersion = v.parse(createdBody, await second.json());
+		await extract(server, secondVersion.versionId);
+		revised = await getDocument(server, documentId);
+
+		return server.stop;
+	});
+
+	it("leaves exactly the due date and the total pending, each beside its previous value and review", () => {
+		const values = byField(revised);
+		const pending = revised.values.filter((each) => each.status === "pending").map((each) => each.field);
+
+		expect(revised.currentVersion.number).toBe(2);
+		expect(pending.toSorted()).toStrictEqual(["due_date", "total_amount"]);
+		expect(values.due_date).toMatchObject({
+			value: "2025-11-13",
+			changed: true,
+			previous: { value: "2025-10-14", review: { verdict: "approved" } },
+		});
+		expect(values.total_amount?.previous).toMatchObject({ value: "5230.29", review: { verdict: "approved" } });
+	});
+
+	it("carries the other three reviews over, corrections included", () => {
+		const values = byField(revised);
+
+		expect(values.invoice_number).toMatchObject({ status: "carried_over", changed: false });
+		expect(values.issue_date).toMatchObject({ status: "carried_over", changed: false });
+		expect(values.vendor_name).toMatchObject({
+			status: "carried_over",
+			review: {
+				verdict: "corrected",
+				correctedValue: "Meridian Office Supplies LLC",
+				note: "Title case",
+				carried: true,
+			},
+		});
+	});
+
+	it("counts review progress as a partition", async () => {
+		const response = await server.client.documents[":id"].progress.$get({ param: { id: documentId } });
+
+		await expect(response.json()).resolves.toMatchObject({
+			pending: 2,
+			approved: 0,
+			corrected: 0,
+			carriedOver: 3,
+			total: 5,
+		});
+	});
+
+	it("keeps version 1, its values, its reviews and its own parsed text queryable", async () => {
+		const response = await server.client.versions[":id"].$get({ param: { id: firstVersionId } });
+
+		if (response.status !== 200) {
+			throw new Error(`GET /versions/${firstVersionId} answered ${response.status}`);
+		}
+
+		const first = await response.json();
+
+		expect(first.parsedText).toContain("Total Due:");
+		expect(first.parsedText).not.toContain("REVISED");
+		expect(first.progress).toMatchObject({ approved: 4, corrected: 1, pending: 0 });
+	});
+
+	it("refuses a review of a value from an earlier version", async () => {
+		await expect(reviewValue(server, firstValueIds.due_date ?? "", { verdict: "approve" })).resolves.toBe(409);
+	});
+
+	it("refuses a correction without a value", async () => {
+		const dueDate = byField(revised).due_date?.id ?? "";
+
+		await expect(reviewValue(server, dueDate, { verdict: "correct", value: " " })).resolves.toBe(400);
+	});
+
+	it("approves a pending value, which then counts as approved", async () => {
+		const dueDate = byField(revised).due_date?.id ?? "";
+
+		await expect(reviewValue(server, dueDate, { verdict: "approve" })).resolves.toBe(201);
+
+		const after = byField(await getDocument(server, documentId));
+
+		expect(after.due_date).toMatchObject({ status: "approved", review: { verdict: "approved", carried: false } });
+	});
+
+	it("refuses a new version while the current one is still extracting", async () => {
+		const third = await server.call(`/documents/${documentId}/versions`, {
+			method: "POST",
+			body: pdfForm(fixture("invoice-001.v2.pdf"), {}),
+		});
+
+		const again = await server.call(`/documents/${documentId}/versions`, {
+			method: "POST",
+			body: pdfForm(fixture("invoice-001.v2.pdf"), {}),
+		});
+
+		expect(third.status).toBe(201);
+		expect(again.status).toBe(409);
+	});
+});

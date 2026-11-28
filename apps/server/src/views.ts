@@ -1,7 +1,8 @@
-import type { EvidenceLocation, ExtractionStatus, FailureKind, GapKind } from "@paperless/db/domain";
+import type { ExtractionStatus, FailureKind } from "@paperless/db/domain";
 import type { GapClass } from "@paperless/extraction";
-
 // The shapes the API returns (docs/plan/slice-1.md §4).
+
+import type { ValueView } from "#/value-views.ts";
 
 export type FailedAction = "resume" | "retry" | "upload_new";
 
@@ -12,18 +13,6 @@ export type ReviewProgress = {
 	carriedOver: number;
 	gaps: Record<GapClass, number>;
 	total: number;
-};
-
-export type ValueView = {
-	id: string;
-	field: string;
-	fieldType: string;
-	value: string | null;
-	llmValue: string | null;
-	evidence: string | null;
-	gap: { class: GapClass; kind: GapKind; reason: string } | null;
-	ambiguous: boolean;
-	locations: EvidenceLocation[];
 };
 
 export type VersionSummary = {

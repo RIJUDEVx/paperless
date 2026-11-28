@@ -69,3 +69,9 @@ export function findEvidence(parsed: Normalized, evidence: string): { start: num
 
 	return ranges;
 }
+
+// Whether two pieces of evidence are the same passage, ignoring exactly what the verbatim
+// check ignores. Carry-over compares evidence this way, never by location (ADR-0005).
+export function sameEvidence(a: string | null, b: string | null): boolean {
+	return a === null || b === null ? a === b : normalize(a).text === normalize(b).text;
+}

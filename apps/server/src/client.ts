@@ -11,11 +11,6 @@ export type { AppType } from "#/app.ts";
 
 export type { HubMessage } from "#/hub.ts";
 
-export type {
-	DocumentSummary,
-	DocumentView,
-	FailedAction,
-	ReviewProgress,
-	ValueView,
-	VersionSummary,
-} from "#/views.ts";
+export type { DocumentSummary, DocumentView, FailedAction, ReviewProgress, VersionSummary } from "#/views.ts";
+
+export type { PreviousValueView, ReviewView, ValueStatus, ValueView } from "#/value-views.ts";

@@ -1,3 +1,4 @@
+import type { ReviewProgress } from "@paperless/server/client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -6,8 +7,21 @@ import { useLive } from "#/lib/live.ts";
 
 import ExtractionProgress from "./extraction-progress.tsx";
 import FailedPanel from "./failed-panel.tsx";
+import NewVersionForm from "./new-version-form.tsx";
 import StatusBadge from "./status-badge.tsx";
 import ValueTable from "./value-table.tsx";
+
+// What needs the reviewer, first: pending values, then gaps; reviewed work last.
+function summaryText(progress: ReviewProgress, gaps: number): string {
+	const parts = [
+		progress.pending > 0 ? `${progress.pending} pending review` : "All values reviewed",
+		gaps > 0 ? `${gaps} gap${gaps === 1 ? "" : "s"}` : null,
+		progress.carriedOver > 0 ? `${progress.carriedOver} carried over` : null,
+		progress.approved + progress.corrected > 0 ? `${progress.approved + progress.corrected} reviewed` : null,
+	];
+
+	return parts.filter((part) => part !== null).join(" · ");
+}
 
 async function fetchDocument(documentId: string) {
 	const response = await api().documents[":id"].$get({ param: { id: documentId } });
@@ -59,7 +73,13 @@ export default function DocumentDetail({ documentId }: { documentId: string }) {
 							: ` · ${document.currentVersion.provider} ${document.currentVersion.model}`}
 					</p>
 				</div>
-				<StatusBadge version={version} />
+				<div className="flex flex-wrap items-center gap-3">
+					<NewVersionForm
+						documentId={document.id}
+						busy={version.status === "queued" || version.status === "extracting"}
+					/>
+					<StatusBadge version={version} />
+				</div>
 			</header>
 
 			{version.status === "queued" || version.status === "extracting" ? (
@@ -70,10 +90,7 @@ export default function DocumentDetail({ documentId }: { documentId: string }) {
 
 			{version.status === "extracted" && document.currentVersion.status === "extracted" ? (
 				<section className="bg-card rounded-lg border">
-					<p className="border-b px-4 py-3 text-sm">
-						{document.progress.pending} values pending review
-						{gaps > 0 ? ` · ${gaps} gap${gaps === 1 ? "" : "s"} need attention` : ""}
-					</p>
+					<p className="border-b px-4 py-3 text-sm">{summaryText(document.progress, gaps)}</p>
 					<ValueTable values={document.values} />
 				</section>
 			) : null}

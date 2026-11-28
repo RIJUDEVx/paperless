@@ -1,19 +1,13 @@
 import type { Database } from "@paperless/db";
-import { document, documentVersion, extractionAttempt, value, versionFile } from "@paperless/db/domain";
+import { document, documentVersion, extractionAttempt, review, value, versionFile } from "@paperless/db/domain";
 import type { EvidenceLocation, ExtractionStatus, FailureKind, GapKind } from "@paperless/db/domain";
 import { FIELDS, gapClass } from "@paperless/extraction";
 import type { GapClass } from "@paperless/extraction";
 import { asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import * as v from "valibot";
 
-import type {
-	DocumentSummary,
-	DocumentView,
-	FailedAction,
-	ReviewProgress,
-	ValueView,
-	VersionSummary,
-} from "#/views.ts";
+import type { ReviewView, ValueStatus, ValueView } from "#/value-views.ts";
+import type { DocumentSummary, DocumentView, FailedAction, ReviewProgress, VersionSummary } from "#/views.ts";
 
 // Every shape the API returns, read from Postgres. Queries name their columns, so no
 // list, detail or snapshot ever reads PDF bytes or parsed text by accident (ADR-0003).
@@ -41,16 +35,50 @@ function actionFor(status: ExtractionStatus, failureKind: FailureKind | null): F
 }
 
 // Slice 1 has no reviews yet, so every value of an extracted version is pending.
-function progressOf(values: { gapKind: GapKind | null }[]): ReviewProgress {
+type ReviewRow = typeof review.$inferSelect;
+
+function statusOf(latest: ReviewRow | null): ValueStatus {
+	if (latest === null) {
+		return "pending";
+	}
+
+	return latest.carriedFromReviewId === null ? latest.verdict : "carried_over";
+}
+
+function toReviewView(latest: ReviewRow | null): ReviewView | null {
+	return latest === null
+		? null
+		: {
+				verdict: latest.verdict,
+				correctedValue: latest.correctedValue,
+				note: latest.note,
+				reviewer: latest.reviewerName,
+				createdAt: latest.createdAt.toISOString(),
+				carried: latest.carriedFromReviewId !== null,
+			};
+}
+
+// The four review counts partition the values; gaps are also counted by class.
+function progressOf(values: { row: { gapKind: GapKind | null }; review: ReviewRow | null }[]): ReviewProgress {
 	const gaps: Record<GapClass, number> = { absent: 0, unproven: 0, unanswered: 0 };
+	const counts = { pending: 0, approved: 0, corrected: 0, carried_over: 0 };
 
 	for (const each of values) {
-		if (each.gapKind !== null) {
-			gaps[gapClass(each.gapKind)] += 1;
+		counts[statusOf(each.review)] += 1;
+
+		if (each.row.gapKind !== null) {
+			gaps[gapClass(each.row.gapKind)] += 1;
 		}
 	}
 
-	return { pending: values.length, approved: 0, corrected: 0, carriedOver: 0, gaps, total: values.length };
+	return {
+		pending: counts.pending,
+		approved: counts.approved,
+		corrected: counts.corrected,
+		carriedOver: counts.carried_over,
+		gaps,
+		total: values.length,
+	};
 }
 
 // Failed first, then work in progress, then work waiting for a reviewer, then done.
@@ -92,9 +120,10 @@ const valueColumns = {
 	gapReason: value.gapReason,
 	ambiguous: value.ambiguous,
 	locations: value.locations,
+	changed: value.changed,
 };
 
-function toValueView(row: {
+type ValueRow = {
 	id: string;
 	field: string;
 	fieldType: string;
@@ -105,15 +134,40 @@ function toValueView(row: {
 	gapReason: string | null;
 	ambiguous: boolean;
 	locations: EvidenceLocation[];
-}): ValueView {
+	changed: boolean | null;
+};
+
+type EnrichedValue = {
+	row: ValueRow;
+	review: ReviewRow | null;
+	previous: { row: ValueRow; review: ReviewRow | null } | null;
+};
+
+function gapOf(row: ValueRow): ValueView["gap"] {
+	return row.gapKind === null ? null : { class: gapClass(row.gapKind), kind: row.gapKind, reason: row.gapReason ?? "" };
+}
+
+function toValueView({ row, review: latest, previous }: EnrichedValue): ValueView {
 	return {
 		id: row.id,
+		status: statusOf(latest),
+		review: toReviewView(latest),
+		changed: row.changed,
+		previous:
+			previous === null
+				? null
+				: {
+						value: previous.row.value,
+						evidence: previous.row.evidence,
+						gap: gapOf(previous.row),
+						review: toReviewView(previous.review),
+					},
 		field: row.field,
 		fieldType: row.fieldType,
 		value: row.value,
 		llmValue: row.llmValue,
 		evidence: row.evidence,
-		gap: row.gapKind === null ? null : { class: gapClass(row.gapKind), kind: row.gapKind, reason: row.gapReason ?? "" },
+		gap: gapOf(row),
 		ambiguous: row.ambiguous,
 		locations: row.locations,
 	};
@@ -161,14 +215,45 @@ export function createReadModel(db: Database) {
 		});
 	}
 
-	async function valuesOf(versionIds: string[]) {
+	// Each value with its latest review, and the previous version's value with its review.
+	async function valuesOf(versionIds: string[]): Promise<(EnrichedValue & { versionId: string })[]> {
 		if (versionIds.length === 0) {
 			return [];
 		}
 
-		const rows = await db.select(valueColumns).from(value).where(inArray(value.versionId, versionIds));
+		const rows = await db
+			.select({ ...valueColumns, previousValueId: value.previousValueId })
+			.from(value)
+			.where(inArray(value.versionId, versionIds));
 
-		return rows.toSorted((a, b) => (FIELD_ORDER.get(a.field) ?? 0) - (FIELD_ORDER.get(b.field) ?? 0));
+		const previousIds = rows.map((row) => row.previousValueId).filter((id): id is string => id !== null);
+
+		const previousRows =
+			previousIds.length === 0 ? [] : await db.select(valueColumns).from(value).where(inArray(value.id, previousIds));
+
+		const allIds = [...rows.map((row) => row.id), ...previousIds];
+
+		const latest = await db
+			.selectDistinctOn([review.valueId])
+			.from(review)
+			.where(inArray(review.valueId, allIds))
+			.orderBy(review.valueId, desc(review.createdAt));
+
+		const reviews = new Map(latest.map((each) => [each.valueId, each]));
+		const previous = new Map(previousRows.map((row) => [row.id, row]));
+
+		return rows
+			.toSorted((a, b) => (FIELD_ORDER.get(a.field) ?? 0) - (FIELD_ORDER.get(b.field) ?? 0))
+			.map((row) => {
+				const earlier = row.previousValueId === null ? undefined : previous.get(row.previousValueId);
+
+				return {
+					versionId: row.versionId,
+					row,
+					review: reviews.get(row.id) ?? null,
+					previous: earlier === undefined ? null : { row: earlier, review: reviews.get(earlier.id) ?? null },
+				};
+			});
 	}
 
 	async function summaries(documentIds?: string[]): Promise<DocumentSummary[]> {
@@ -188,7 +273,7 @@ export function createReadModel(db: Database) {
 				return [];
 			}
 
-			const own = values.filter((row) => row.versionId === currentVersion.id);
+			const own = values.filter((each) => each.versionId === currentVersion.id);
 
 			return [
 				{
@@ -234,7 +319,7 @@ export function createReadModel(db: Database) {
 
 			return {
 				...summary,
-				values: values.map((row) => toValueView(row)),
+				values: values.map((each) => toValueView(each)),
 				versions: versions.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
 			};
 		},
@@ -284,7 +369,7 @@ export function createReadModel(db: Database) {
 				failureReason: version.failureReason,
 				action: actionFor(version.status, version.failureKind),
 				parsedText: version.parsedText,
-				values: values.map((row) => toValueView(row)),
+				values: values.map((each) => toValueView(each)),
 				progress: progressOf(values),
 				attempts: attempts.map((attempt) => ({
 					...attempt,

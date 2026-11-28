@@ -6,6 +6,7 @@ import type { ServerConfig } from "#/config.ts";
 import type { Deps } from "#/context.ts";
 import { createHub } from "#/hub.ts";
 import { createReadModel } from "#/read-model.ts";
+import { createReviews } from "#/reviews.ts";
 
 // Builds every dependency the app needs from config; tests build the same with containers.
 export function createServices(config: ServerConfig, options: { onError?: (error: Error) => void } = {}): Deps {
@@ -25,6 +26,7 @@ export function createServices(config: ServerConfig, options: { onError?: (error
 		queue: createQueue(config.REDIS_URL),
 		publisher: createPublisher(config.REDIS_URL),
 		readModel,
+		reviews: createReviews(db),
 		hub: createHub({ readModel, redisUrl: config.REDIS_URL, onError: options.onError }),
 	};
 }

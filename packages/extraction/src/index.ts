@@ -21,6 +21,8 @@ export type { FailureKind } from "#/error.ts";
 
 export { DOCUMENT_TYPES, FIELDS } from "#/fields.ts";
 
+export { sameEvidence } from "#/normalize.ts";
+
 export type { DocumentType, FieldSpec, FieldType } from "#/fields.ts";
 
 export { llmConfigFromEnv } from "#/config.ts";

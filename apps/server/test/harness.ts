@@ -12,6 +12,7 @@ import { createClient } from "#/client.ts";
 import type { Deps } from "#/context.ts";
 import { createHub } from "#/hub.ts";
 import { createReadModel } from "#/read-model.ts";
+import { createReviews } from "#/reviews.ts";
 
 export const REVIEWER = { email: "reviewer@paperless.local", password: "paperless-review", name: "Demo Reviewer" };
 const ORIGIN = "http://localhost:3001";
@@ -49,6 +50,7 @@ export async function startServer(options: { redisUrl?: string; degradedMs?: num
 		queue: createQueue(redisUrl),
 		publisher: createPublisher(redis.url),
 		readModel,
+		reviews: createReviews(database.db),
 		hub: createHub({
 			readModel,
 			redisUrl,
