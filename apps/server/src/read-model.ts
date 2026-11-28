@@ -3,9 +3,16 @@ import { document, documentVersion, extractionAttempt, value, versionFile } from
 import type { EvidenceLocation, ExtractionStatus, FailureKind, GapKind } from "@paperless/db/domain";
 import { FIELDS, gapClass } from "@paperless/extraction";
 import type { GapClass } from "@paperless/extraction";
-import { asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
-import type { DocumentSummary, DocumentView, FailedAction, Progress, ValueView, VersionSummary } from "#/views.ts";
+import type {
+	DocumentSummary,
+	DocumentView,
+	FailedAction,
+	ReviewProgress,
+	ValueView,
+	VersionSummary,
+} from "#/views.ts";
 
 // Every shape the API returns, read from Postgres. Queries name their columns, so no
 // list, detail or snapshot ever reads PDF bytes or parsed text by accident (ADR-0003).
@@ -30,7 +37,7 @@ function actionFor(status: ExtractionStatus, failureKind: FailureKind | null): F
 }
 
 // Slice 1 has no reviews yet, so every value of an extracted version is pending.
-function progressOf(values: { gapKind: GapKind | null }[]): Progress {
+function progressOf(values: { gapKind: GapKind | null }[]): ReviewProgress {
 	const gaps: Record<GapClass, number> = { absent: 0, unproven: 0, unanswered: 0 };
 
 	for (const each of values) {
@@ -277,6 +284,13 @@ export function createReadModel(db: Database) {
 					finishedAt: attempt.finishedAt?.toISOString() ?? null,
 				})),
 			};
+		},
+
+		// Postgres's clock, so the fallback compares `updated_at` against the clock that wrote it.
+		async databaseNow(): Promise<Date> {
+			const result = await db.execute<{ now: Date }>(sql`select now() as now`);
+
+			return new Date(result.rows[0]?.now ?? Date.now());
 		},
 
 		// The only query that reads PDF bytes.

@@ -203,6 +203,20 @@ describe("extraction", () => {
 			});
 		});
 
+		it("fails a reply slower than the timeout as an LLM timeout that can be retried", async () => {
+			const parsed = await parsePdf(fixture("invoice-001.pdf"));
+			await emulator.setRules(
+				[{ id: "slow", match: { textContains: "$5,230.29" }, reply: [{ type: "text", text: "{}" }] }],
+				{ ttftMs: 2000 },
+			);
+			const impatient = llmConfigFromEnv({ AI_BASE_URL: emulator.origin, LLM_TIMEOUT_MS: "300" });
+
+			await expect(extractValues({ parsed, documentType: "invoice", llm: impatient })).rejects.toMatchObject({
+				kind: "llm_timeout",
+				permanent: false,
+			});
+		});
+
 		it("reuses a saved response without calling the LLM again", async () => {
 			const { parsed, extraction } = await extract("invoice-001.pdf", "invoice");
 			await emulator.reset();

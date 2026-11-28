@@ -57,7 +57,7 @@ export async function startServer(options: { redisUrl?: string; degradedMs?: num
 		}),
 	};
 
-	const app = createApp(deps, { trustedOrigins: [ORIGIN] });
+	const app = createApp(deps);
 
 	await deps.hub.start();
 	await auth.api.signUpEmail({ body: REVIEWER });

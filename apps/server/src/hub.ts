@@ -129,7 +129,7 @@ export function createHub(options: HubOptions) {
 
 	return {
 		async start(): Promise<void> {
-			since = new Date();
+			since = await readModel.databaseNow();
 			void fallback();
 			// Never blocks startup on Redis: ioredis keeps reconnecting and resubscribes, and
 			// the fallback query runs at the faster interval until it does.

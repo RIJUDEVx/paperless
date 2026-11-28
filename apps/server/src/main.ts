@@ -12,7 +12,7 @@ function logError(error: Error): void {
 const config = loadConfig(process.env);
 const deps = createServices(config, { onError: logError });
 const sweeper = createSweeper({ ledger: deps.ledger, queue: deps.queue, publisher: deps.publisher, onError: logError });
-const app = createApp(deps, { trustedOrigins: config.trustedOrigins });
+const app = createApp(deps);
 
 await deps.hub.start();
 

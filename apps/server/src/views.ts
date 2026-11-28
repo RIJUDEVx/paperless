@@ -5,7 +5,7 @@ import type { GapClass } from "@paperless/extraction";
 
 export type FailedAction = "resume" | "retry" | "upload_new";
 
-export type Progress = {
+export type ReviewProgress = {
 	pending: number;
 	approved: number;
 	corrected: number;
@@ -44,12 +44,12 @@ export type DocumentSummary = {
 	type: string;
 	title: string;
 	currentVersion: VersionSummary;
-	progress: Progress;
+	progress: ReviewProgress;
 	updatedAt: string;
 };
 
 export type DocumentView = Omit<DocumentSummary, "progress"> & {
 	values: ValueView[];
 	versions: { id: string; number: number; status: ExtractionStatus; createdAt: string }[];
-	progress: Progress;
+	progress: ReviewProgress;
 };

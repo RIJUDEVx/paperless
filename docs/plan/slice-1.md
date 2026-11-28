@@ -222,4 +222,5 @@ S2 adds: v2 upload → exactly `{due_date, total_amount}` pending, three carried
 | Fallback query covers only watched, non-terminal documents (D18) | One indexed query over every document changed since the last tick, only while a stream is open | Each tab streams every document, so "watched" is all of them; noted as a scale limit in the README |
 | `failure_kind` set (§4) | Also used for interruptions (`interrupted`) and parse failures, which drive the `resume` / `upload_new` actions | As planned in D25–D28 |
 | Lease expiry tested by waiting | `ledger.sweepExpired(lookaheadSeconds)` moves time explicitly in tests | Repo rule: no fixed sleeps in tests |
+| `temperature: 0` (§5) | Not sent | Sonnet 5.5 does not support it; the AI SDK warns it "is not supported by claude-sonnet-5-5 and will be ignored" |
 | Better Auth rate limits | E2E signs in once and shares the session | Sign-in is limited to three per ten seconds in production; behind the web proxy every browser shares one IP (README, known limits) |

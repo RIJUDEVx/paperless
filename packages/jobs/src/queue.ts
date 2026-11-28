@@ -48,12 +48,14 @@ export function createConsumer(
 	handle: (attemptId: string) => Promise<void>,
 	options: { concurrency?: number } = {},
 ): JobConsumer {
+	const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+
 	const worker = new Worker<{ attemptId: string }>(
 		QUEUE,
 		async (job) => {
 			await handle(job.data.attemptId);
 		},
-		{ connection: new Redis(redisUrl, { maxRetriesPerRequest: null }), concurrency: options.concurrency ?? 2 },
+		{ connection, concurrency: options.concurrency ?? 2 },
 	);
 
 	worker.on("error", () => {
@@ -64,6 +66,7 @@ export function createConsumer(
 	return {
 		close: async () => {
 			await worker.close();
+			connection.disconnect();
 		},
 	};
 }

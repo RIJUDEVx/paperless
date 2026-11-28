@@ -4,7 +4,7 @@ import type { Database } from "@paperless/db";
 import { document, documentVersion, extractionAttempt, value, versionFile } from "@paperless/db/domain";
 import type { DocumentType, FailureKind } from "@paperless/db/domain";
 import type { ExtractedValue, ParsedPdf } from "@paperless/extraction";
-import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
 // The job ledger (ADR-0002): every fact about extraction lives here, in Postgres. Each
 // method is one transaction, and every write by a worker is fenced by its claim token
@@ -256,7 +256,9 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 					and(
 						eq(documentVersion.id, claim.versionId),
 						eq(documentVersion.currentAttemptId, claim.attemptId),
+						eq(documentVersion.status, "extracting"),
 						isNull(documentVersion.parsedText),
+						exists(db.select({ id: extractionAttempt.id }).from(extractionAttempt).where(holds(claim))),
 					),
 				);
 		},

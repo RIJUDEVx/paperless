@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { EXTRACTION_STATUSES } from "@paperless/db/domain";
 import { Redis } from "ioredis";
 import * as v from "valibot";
@@ -5,6 +7,7 @@ import * as v from "valibot";
 // One Redis channel carries every live update (ADR-0001). Events say only what changed;
 // the server reads the truth from Postgres before pushing it to browsers.
 export const EVENTS_CHANNEL = "paperless:events";
+const PUBLISH_TIMEOUT_MS = 500;
 
 const STEPS = ["parsing", "asking_llm", "checking", "saving"] as const;
 
@@ -49,7 +52,8 @@ export function createPublisher(redisUrl: string): Publisher {
 	return {
 		publish: async (event) => {
 			try {
-				await redis.publish(EVENTS_CHANNEL, JSON.stringify(event));
+				// Capped like enqueue: a hung Redis must not hold an upload or a worker.
+				await Promise.race([redis.publish(EVENTS_CHANNEL, JSON.stringify(event)), delay(PUBLISH_TIMEOUT_MS)]);
 			} catch {
 				// Losing a live update is safe by design (ADR-0001).
 			}

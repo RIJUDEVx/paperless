@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 
 import type { AppEnv, Deps } from "#/context.ts";
 import { requireReviewer } from "#/require-reviewer.ts";
@@ -9,9 +8,8 @@ import { readRoutes } from "#/routes/reads.ts";
 
 // The public API the brief names, plus the routes the review UI needs. Better Auth
 // answers under /api/auth; everything else needs a signed-in reviewer.
-export function createApp(deps: Deps, options: { trustedOrigins?: readonly string[] } = {}) {
+export function createApp(deps: Deps) {
 	return new Hono<AppEnv>()
-		.use("*", cors({ origin: [...(options.trustedOrigins ?? [])], credentials: true }))
 		.get("/healthz", (c) => c.json({ ok: true, redis: deps.hub.isHealthy() }))
 		.on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw))
 		.use("/documents", requireReviewer(deps.auth))

@@ -16,7 +16,7 @@ function present(value: string | undefined): value is string {
 
 // Real Anthropic when a key is present, the local emulator otherwise (D1, D9).
 export function llmConfigFromEnv(env: Record<string, string | undefined>): LlmConfig {
-	const timeoutMs = Number(env.LLM_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
+	const timeoutMs = present(env.LLM_TIMEOUT_MS) ? Number(env.LLM_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
 	const model = present(env.LLM_MODEL) ? env.LLM_MODEL : DEFAULT_MODEL;
 
 	if (present(env.ANTHROPIC_API_KEY)) {

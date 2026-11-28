@@ -174,6 +174,19 @@ describe("the API", () => {
 		});
 	});
 
+	describe("version history", () => {
+		it("lists a document's versions and serves each version's own PDF", async () => {
+			const document = await upload();
+			const versions = await server.client.documents[":id"].versions.$get({ param: { id: document.documentId } });
+			const pdf = await server.call(`/versions/${document.versionId}/pdf`);
+			const bytes = new Uint8Array(await pdf.arrayBuffer());
+
+			await expect(versions.json()).resolves.toMatchObject({ versions: [{ id: document.versionId, number: 1 }] });
+			expect(pdf.headers.get("content-type")).toBe("application/pdf");
+			expect(bytes).toStrictEqual(new Uint8Array(fixture("invoice-001.pdf")));
+		});
+	});
+
 	describe("GET /documents/:id/progress", () => {
 		it("counts every extracted value as pending and gaps by class", async () => {
 			const document = await upload("market-report-excerpt-001.pdf", "market_report");
