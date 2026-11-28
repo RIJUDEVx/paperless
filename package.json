@@ -57,9 +57,6 @@
     "test:e2e": "turbo run test:e2e",
     "env:check": "varlock load"
   },
-  "dependencies": {
-    "zod": "catalog:"
-  },
   "devDependencies": {
     "@interfere/landmines": "catalog:",
     "@paperless/config": "workspace:*",

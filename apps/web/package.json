@@ -38,8 +38,7 @@
     "sonner": "catalog:",
     "tailwindcss": "catalog:",
     "valibot": "catalog:",
-    "varlock": "catalog:",
-    "zod": "catalog:"
+    "varlock": "catalog:"
   },
   "devDependencies": {
     "@paperless/config": "workspace:*",

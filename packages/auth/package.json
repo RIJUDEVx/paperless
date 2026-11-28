@@ -16,8 +16,7 @@
     "@better-auth/drizzle-adapter": "catalog:",
     "@paperless/db": "workspace:*",
     "better-auth": "catalog:",
-    "drizzle-orm": "catalog:",
-    "zod": "catalog:"
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
     "@paperless/config": "workspace:*",
