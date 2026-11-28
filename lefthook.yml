@@ -18,10 +18,9 @@ pre-commit:
         parallel: true
         jobs:
           # Secret-leak gate: resolves every value the env schemas mark sensitive
-          # (the LLM API key, BETTER_AUTH_SECRET, DATABASE_URL) and fails if one
-          # appears in plaintext in a staged file. apps/web's schema imports
-          # packages/db's, so one entry point covers both.
+          # (the LLM API keys; in production also BETTER_AUTH_SECRET and DATABASE_URL) and
+          # fails if one appears in plaintext in a staged file. The root schema declares them.
           # `env -u GIT_DIR`: in a linked worktree git hands hooks a GIT_DIR without
           # a work tree, which breaks .gitignore resolution.
           - name: secrets
-            run: env -u GIT_DIR pnpm exec varlock scan --staged --path apps/web/
+            run: env -u GIT_DIR pnpm exec varlock scan --staged

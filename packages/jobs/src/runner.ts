@@ -60,10 +60,15 @@ export function createRunner(options: RunnerOptions) {
 
 		await step(claim, "saving");
 
+		// A reused reply keeps the provider and model that gave it.
+		const reused = extraction.reusedResponse ? input.reusable : null;
+
 		if (
 			await ledger.succeed(claim, {
 				...extraction,
-				reusedFromAttemptId: extraction.reusedResponse ? (input.reusable?.attemptId ?? null) : null,
+				provider: reused?.provider ?? extraction.provider,
+				model: reused?.model ?? extraction.model,
+				reusedFromAttemptId: reused?.attemptId ?? null,
 			})
 		) {
 			await status(claim, "extracted");

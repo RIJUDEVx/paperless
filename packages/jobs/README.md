@@ -63,7 +63,7 @@ Redis channel `paperless:events`. Every event is small and says only what change
 
 When a revised version is extracted, each value is compared with the same field in the newest earlier extracted version.
 
-- **Same evidence and same value**: the review is copied to the new value as a new review row that points at the original (`carried_from_review_id`). The value shows "carried over".
+- **Same value and unchanged evidence** (the quotes match, or each stands in both versions' text): the review is copied to the new value as a new review row that points at the original (`carried_from_review_id`). The value shows "carried over".
 - **Different**: the value is pending review, with its previous value shown beside it.
 
 `matchPrevious` makes that decision from the two values; `carryReviews` writes it in the same transaction as the new values. See [ADR-0005](../../docs/adr/0005-carry-over-by-evidence-and-value.md).

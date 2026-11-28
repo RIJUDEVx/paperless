@@ -6,7 +6,7 @@ A value is kept only if two checks pass against its own version's stored parsed 
 2. **Value check.** The value must be readable from its own evidence, which makes "never calculate" something we enforce rather than ask for.
    - **Money, numbers and percentages:** compare **numeric tokens**, not digit substrings. A substring test would let `4` pass on `4.2%` and `235` pass on `$2,350.00`. So `$1,985` matches `1985.00`, and `twenty-four (24)` passes on its 24.
    - **Dates:** may appear as ISO, `Month D, YYYY`, `D Month YYYY` or US `MM/DD/YYYY`.
-   - **Strings:** must appear case-insensitively after normalisation.
+   - **Strings:** must appear case-insensitively after normalisation. The stored value takes the evidence's letters, so it is spelled as the document prints it.
 
    A failure gives the gap `value_not_in_evidence`.
 

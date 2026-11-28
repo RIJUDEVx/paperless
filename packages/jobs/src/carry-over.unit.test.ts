@@ -7,6 +7,8 @@ import { matchPrevious } from "#/carry-over.ts";
 // change while both sides have no evidence. The integration suite covers the rest.
 const previous = { id: "p", field: "vacancy_rate", value: "4.2", evidence: "declined to 4.2%", gapKind: null };
 
+const texts = { current: "", previous: "" };
+
 describe("matchPrevious", () => {
 	it.each([
 		["the same evidence and value", { value: "4.2", evidence: "declined  to\n4.2%", gapKind: null }, false],
@@ -14,7 +16,7 @@ describe("matchPrevious", () => {
 		["the same value, different evidence", { value: "4.2", evidence: "vacancy of 4.2%", gapKind: null }, true],
 		["a value that became a gap", { value: null, evidence: null, gapKind: "not_found" }, true],
 	])("marks %s as changed: %s", (_case, current, changed) => {
-		expect(matchPrevious({ field: "vacancy_rate", ...current }, previous)).toStrictEqual({
+		expect(matchPrevious({ field: "vacancy_rate", ...current }, previous, texts)).toStrictEqual({
 			previousValueId: "p",
 			changed,
 		});
@@ -23,12 +25,12 @@ describe("matchPrevious", () => {
 	it("marks a gap whose kind changed as changed, and an identical gap as unchanged", () => {
 		const gap = { id: "g", field: "median_household_income", value: null, evidence: null, gapKind: "not_found" };
 
-		expect(matchPrevious({ ...gap, gapKind: "evidence_not_verbatim" }, gap).changed).toBe(true);
-		expect(matchPrevious(gap, gap).changed).toBe(false);
+		expect(matchPrevious({ ...gap, gapKind: "evidence_not_verbatim" }, gap, texts).changed).toBe(true);
+		expect(matchPrevious(gap, gap, texts).changed).toBe(false);
 	});
 
 	it("has nothing to compare for a first version", () => {
-		expect(matchPrevious({ field: "x", value: "1", evidence: "1", gapKind: null }, undefined)).toStrictEqual({
+		expect(matchPrevious({ field: "x", value: "1", evidence: "1", gapKind: null }, undefined, texts)).toStrictEqual({
 			previousValueId: null,
 			changed: null,
 		});

@@ -10,7 +10,7 @@ import { findEvidence, normalize } from "#/normalize.ts";
 import type { ParsedPdf } from "#/parse.ts";
 import { parseStoredResponse } from "#/schema.ts";
 import type { FieldAnswer } from "#/schema.ts";
-import { canonicalize, valueInEvidence } from "#/value-check.ts";
+import { asPrinted, canonicalize, valueInEvidence } from "#/value-check.ts";
 
 // The stored ambiguity cap: a short quote can match many times.
 const MAX_LOCATIONS = 5;
@@ -114,7 +114,7 @@ export function checkAnswers(
 		return {
 			field,
 			fieldType: type,
-			value: canonical,
+			value: asPrinted(type, canonical, answer.evidence),
 			llmValue: answer.value,
 			evidence: answer.evidence,
 			gapKind: null,

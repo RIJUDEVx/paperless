@@ -15,7 +15,7 @@ export type EmulatorRule = {
 	times?: number;
 };
 
-const callsBody = v.array(v.looseObject({ seq: v.number() }));
+const callsBody = v.array(v.looseObject({ seq: v.number(), path: v.string(), model: v.string() }));
 const rulesBody = v.looseObject({ rules: v.array(v.unknown()) });
 
 export interface Emulator {
@@ -23,7 +23,7 @@ export interface Emulator {
 	origin: string;
 	container: StartedTestContainer;
 	// Every call the emulator has answered, oldest first.
-	calls: () => Promise<{ seq: number }[]>;
+	calls: () => Promise<{ seq: number; path: string; model: string }[]>;
 	// Replaces the rules (and optional timing) until `reset`.
 	setRules: (rules: EmulatorRule[], timing?: { ttftMs?: number }) => Promise<void>;
 	// Restores the checked-in fixture rules and clears recorded calls.

@@ -23,12 +23,16 @@
     "@paperless/db": "workspace:*",
     "@paperless/extraction": "workspace:*",
     "@paperless/jobs": "workspace:*",
-    "ioredis": "catalog:"
+    "ioredis": "catalog:",
+    "varlock": "catalog:"
   },
   "devDependencies": {
     "@paperless/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "varlock": {
+    "loadPath": "../../"
   }
 }

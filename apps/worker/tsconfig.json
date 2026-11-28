@@ -2,5 +2,7 @@
 	"extends": "@paperless/config/tsconfig.base.json",
 	"compilerOptions": {
 		"noEmit": true
-	}
+	},
+	"include": ["**/*", "../../env.d.ts"],
+	"exclude": ["node_modules"]
 }

@@ -1,5 +1,5 @@
 {
-	"include": ["**/*.ts", "**/*.tsx"],
+	"include": ["**/*.ts", "**/*.tsx", "../../env.d.ts"],
 	"compilerOptions": {
 		"target": "ES2023",
 		"jsx": "react-jsx",

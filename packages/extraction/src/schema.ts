@@ -4,7 +4,7 @@ import { FIELDS } from "#/fields.ts";
 import type { DocumentType } from "#/fields.ts";
 
 // One entry per field, every property required and nullable rather than optional:
-// Anthropic's strict structured output rejects optional properties, `oneOf` unions and
+// Anthropic's and OpenAI's strict structured outputs reject optional properties, `oneOf` unions and
 // string or number constraints, so all typing happens in code afterwards.
 const fieldAnswer = v.strictObject({
 	found: v.boolean(),

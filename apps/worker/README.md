@@ -28,17 +28,23 @@ If parsing or the LLM fails, the version becomes `failed` with a failure kind an
 
 ## Configuration
 
-Read from the environment in `src/main.ts` and `packages/extraction`:
+Declared in the root [.env.schema](../../.env.schema) and resolved by varlock: the shell first, then `.env.local` and `.env`, then the defaults. `pnpm env:check` shows the result, with secrets masked. The ones the worker uses:
 
 | Variable | Default | Use |
 |---|---|---|
-| `DATABASE_URL` | none, required | Postgres connection string. The worker stops at startup without it. |
+| `DATABASE_URL` | a local Postgres; none in production | Postgres connection string. In production the worker stops at startup without it. |
 | `REDIS_URL` | `redis://localhost:6379` | Queue and live events. |
-| `ANTHROPIC_API_KEY` | unset | If set, the worker uses the real Anthropic API. If not, it uses the emulator. |
+| `ANTHROPIC_API_KEY` | unset | Use Anthropic. Default model `claude-sonnet-5-5`. |
+| `OPENAI_API_KEY` | unset | Use OpenAI. Default model `gpt-6.2-sol`. |
+| `OPENCODE_API_KEY` | unset | Use an [OpenCode](https://opencode.ai/docs/console/) pay-as-you-go key. Default model `deepseek-v4.1-flash`; any of its Claude, GPT or open models works. Free models only answer inside OpenCode. |
+| `LLM_EMULATOR` | unset | `true`: use the emulator; an error if a key or `LLM_PROVIDER` is set. `false`: use a real LLM; an error without a key. Unset: the emulator when there is no key. |
+| `LLM_PROVIDER` | the first key set, in the order above | `anthropic`, `openai` or `opencode`; an error if it has no key. |
+| `LLM_MODEL` | the provider's default | The model to ask. It must support structured output. |
+| `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENCODE_BASE_URL` | the provider's own | For a proxy or a gateway. Compose does not pass these. |
 | `AI_BASE_URL` | `http://localhost:4014` | The emulator's origin (compose sets it to `http://ai:4014`). |
-| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com/v1` | Only with a key; for a proxy or a gateway. |
-| `LLM_MODEL` | `claude-sonnet-5-5` | The model to ask. |
 | `LLM_TIMEOUT_MS` | `90000` | How long one LLM call may take before it fails as `llm_timeout`. |
+
+A setting of the wrong type, or settings that contradict each other, stop the worker at startup. In compose the `migrate` step checks them first, so `docker compose up` fails with the reason (`docker compose logs migrate`).
 
 The worker logs the provider and model it started with. Each attempt records the provider and model it used, so the version shows which model extracted its values.
 

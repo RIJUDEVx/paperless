@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { DOCUMENT_TYPES } from "#/fields.ts";
 import { answerSchema } from "#/schema.ts";
 
-// Anthropic's strict structured output rejects these keywords. The emulator may accept
+// Anthropic's or OpenAI's strict structured output rejects these keywords. The emulator may accept
 // them, so only this guard catches a schema change that would break the real provider.
 const BANNED = /"(?:oneOf|allOf|not|pattern|format|minimum|maximum|minLength|maxLength|\$ref)"\s*:/u;
 
@@ -41,7 +41,7 @@ function sorted(keys: string[]): string {
 }
 
 describe("answer schema", () => {
-	it.each(DOCUMENT_TYPES)("stays inside Anthropic's strict subset for %s", async (type) => {
+	it.each(DOCUMENT_TYPES)("stays inside the providers' strict subset for %s", async (type) => {
 		const json = JSON.stringify(await valibotSchema(answerSchema(type)).jsonSchema);
 
 		const loose = objectNodes(v.parse(schemaNode, JSON.parse(json))).filter(

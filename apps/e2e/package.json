@@ -8,13 +8,17 @@
     "check-types": "tsc --noEmit",
     "lint": "ultracite check",
     "fix": "ultracite fix",
-    "test:e2e": "docker compose -f ../../docker-compose.yml up -d --build --wait web worker && playwright test"
+    "test:e2e": "export LLM_EMULATOR=true LLM_PROVIDER= LLM_MODEL= ANTHROPIC_API_KEY= OPENAI_API_KEY= OPENCODE_API_KEY= && docker compose -f ../../docker-compose.yml up -d --build --wait web worker && playwright test"
   },
   "devDependencies": {
     "@paperless/config": "workspace:*",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "valibot": "catalog:"
+    "valibot": "catalog:",
+    "varlock": "catalog:"
+  },
+  "varlock": {
+    "loadPath": "../../"
   }
 }

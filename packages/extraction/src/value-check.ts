@@ -128,3 +128,29 @@ export function valueInEvidence(type: FieldType, canonical: string, evidence: st
 
 	return numbersIn(evidence).includes(target);
 }
+
+// A text value spelled the way its evidence prints it. The value check ignores case, and a
+// model may answer "Meridian" for "MERIDIAN" on one version only, which must not read as a
+// change. Other types are already canonical. Spaces stay the model's: a PDF's are unreliable.
+export function asPrinted(type: FieldType, canonical: string, evidence: string): string {
+	if (type !== "string") {
+		return canonical;
+	}
+
+	const spaced = canonical.normalize("NFKC").replaceAll(/\s+/gu, " ").trim();
+	const needle = normalize(spaced);
+	const printed = normalize(evidence).text;
+	const at = printed.toLowerCase().indexOf(needle.text.toLowerCase());
+
+	if (at === -1 || printed.toLowerCase().length !== printed.length) {
+		return canonical;
+	}
+
+	const characters = spaced.split("");
+
+	for (const [index, position] of needle.toRaw.entries()) {
+		characters[position] = printed[at + index] ?? characters[position] ?? "";
+	}
+
+	return characters.join("");
+}

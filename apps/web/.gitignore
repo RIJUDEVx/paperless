@@ -30,7 +30,6 @@
 
 # Environment & local files
 .env*
-!.env.example
 .DS_Store
 *.pem
 *.local
@@ -59,5 +58,3 @@ dev-dist
 
 .open-next
 
-!.env.schema
-/src/env.ts

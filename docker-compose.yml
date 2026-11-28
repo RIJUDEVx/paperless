@@ -2,7 +2,9 @@ name: paperless
 
 # `docker compose up` starts everything, runs migrations once, and seeds version 1 of
 # the three fixture documents (R2). Every value has a default, so no .env file is needed.
-# Set ANTHROPIC_API_KEY to extract with the real Anthropic API instead of the emulator.
+# Set ANTHROPIC_API_KEY, OPENAI_API_KEY or OPENCODE_API_KEY to extract with a real LLM
+# instead of the emulator. LLM_EMULATOR=true or false says which you mean, and must agree
+# with the keys; LLM_PROVIDER picks one when several are set.
 # Postgres and Redis are not published; use `docker compose exec postgres psql -U postgres
 # paperless` and `docker compose exec redis redis-cli`.
 
@@ -11,11 +13,21 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/paperless
   REDIS_URL: redis://redis:6379
   AI_BASE_URL: http://ai:4014
-  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-paperless-dev-secret-change-me-in-production}
   BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3001}
   # The server's own origin, for curl against port 3000.
   TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:3000}
+
+# For the worker, which calls the LLM, and for migrate, which checks them first. Base URLs are not passed: the
+# AI SDK refuses empty ones, and one exported for another tool would redirect documents.
+x-llm-env: &llm-env
+  LLM_EMULATOR: ${LLM_EMULATOR:-}
+  LLM_PROVIDER: ${LLM_PROVIDER:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-90000}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
 
 services:
   postgres:
@@ -66,13 +78,15 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # One-shot: migrations, then the idempotent seed. Server and worker wait for it.
+  # One-shot: checks the LLM settings, so a contradiction stops `up` with its reason, then
+  # migrations and the idempotent seed. Server and worker wait for it.
   migrate:
     build: &backend-build
       context: .
       dockerfile: docker/backend.Dockerfile
     command: ["node", "apps/server/src/bin/migrate-and-seed.ts"]
-    environment: *backend-env
+    environment:
+      <<: [*backend-env, *llm-env]
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,7 +125,8 @@ services:
     init: true
     # SIGTERM marks the running attempt interrupted before exit (D26).
     stop_grace_period: 10s
-    environment: *backend-env
+    environment:
+      <<: [*backend-env, *llm-env]
     depends_on:
       redis:
         condition: service_healthy

@@ -54,6 +54,7 @@ describe("the job ledger", () => {
 				errorKind: extractionAttempt.errorKind,
 				rawResponse: extractionAttempt.rawResponse,
 				prompt: extractionAttempt.prompt,
+				model: extractionAttempt.model,
 				reusedFrom: extractionAttempt.reusedResponseFromAttemptId,
 			})
 			.from(extractionAttempt)
@@ -232,13 +233,15 @@ describe("the job ledger", () => {
 		const callsBefore = await harness.emulator.calls();
 
 		const resumed = await harness.ledger.retry(upload.versionId);
-		await harness.runner().run(resumed?.attemptId ?? "");
+		// Restarted with another model configured: the reply still belongs to the first.
+		await harness.runner({ model: "another-model" }).run(resumed?.attemptId ?? "");
 
 		await expect(version(upload.versionId)).resolves.toMatchObject({ status: "extracted" });
 		await expect(harness.emulator.calls()).resolves.toHaveLength(callsBefore.length);
 		const [first, second] = await attempts(upload.versionId);
 		expect(first?.rawResponse).toContain("INV-2025-0847");
 		expect(second?.reusedFrom).not.toBeNull();
+		expect(second?.model).toBe(first?.model);
 	});
 
 	it("fails a malformed reply, keeping its raw text, and a retry then succeeds", async () => {

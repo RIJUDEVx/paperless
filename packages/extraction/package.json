@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "catalog:",
+    "@ai-sdk/openai": "catalog:",
+    "@ai-sdk/openai-compatible": "catalog:",
     "@ai-sdk/valibot": "catalog:",
     "ai": "catalog:",
     "unpdf": "catalog:",

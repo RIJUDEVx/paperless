@@ -3,7 +3,7 @@ RUN npm install -g pnpm@12.6.0
 WORKDIR /app
 COPY . .
 # Lifecycle scripts install git hooks (no git here); the build needs only varlock codegen.
-RUN --mount=type=cache,target=/pnpm-store pnpm install --frozen-lockfile --store-dir /pnpm-store --ignore-scripts && pnpm exec varlock codegen --path ./apps/web/
+RUN --mount=type=cache,target=/pnpm-store pnpm install --frozen-lockfile --store-dir /pnpm-store --ignore-scripts && pnpm exec varlock codegen
 ENV NODE_ENV=production
 RUN cd apps/web && pnpm run build
 

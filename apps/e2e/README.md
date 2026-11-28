@@ -10,7 +10,7 @@ From the repo root:
 pnpm test:e2e
 ```
 
-The script runs `docker compose up --build --wait web worker`, which brings up everything the web app needs, and then starts Playwright. Docker must be running. Turbo doesn't cache this task, because the stack's state is part of the result.
+The script runs `docker compose up --build --wait web worker`, which brings up everything the web app needs, and then starts Playwright. It sets `LLM_EMULATOR=true` and clears the API keys, so one in your shell is never used. Docker must be running. Turbo doesn't cache this task, because the stack's state is part of the result.
 
 Results:
 
@@ -31,7 +31,7 @@ In CI, the **End-to-end** workflow (`.github/workflows/e2e.yml`) runs the same c
 - **Browser.** Desktop Chrome only.
 - **Session.** Every test starts signed in, from the state saved by `global-setup`.
 
-Environment variables used by the helpers:
+Environment variables used by the helpers, declared in the root [.env.schema](../../.env.schema):
 
 | Variable | Default | Use |
 |---|---|---|

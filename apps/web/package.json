@@ -12,7 +12,6 @@
     "serve": "vite preview",
     "dev": "vite dev",
     "check-types": "vite build && tsc --noEmit",
-    "env:generate": "varlock codegen",
     "lint": "ultracite check",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
@@ -55,5 +54,8 @@
     "vite": "catalog:",
     "vitest": "catalog:",
     "web-vitals": "catalog:"
+  },
+  "varlock": {
+    "loadPath": "../../"
   }
 }

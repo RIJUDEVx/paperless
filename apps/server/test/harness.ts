@@ -1,7 +1,7 @@
 import { createAuth, createReviewer } from "@paperless/auth";
 import { startTestDatabase } from "@paperless/db/test-database";
 import type { TestDatabase } from "@paperless/db/test-database";
-import { llmConfigFromEnv } from "@paperless/extraction";
+import { llmConfig } from "@paperless/extraction";
 import { createLedger, createPublisher, createQueue, createRunner } from "@paperless/jobs";
 import type { Runner } from "@paperless/jobs";
 import { startEmulator, startRedis } from "@paperless/testkit";
@@ -82,7 +82,7 @@ export async function startServer(options: { redisUrl?: string; degradedMs?: num
 		runner: createRunner({
 			ledger: deps.ledger,
 			publisher: deps.publisher,
-			llm: llmConfigFromEnv({ AI_BASE_URL: emulator.origin }),
+			llm: llmConfig({ AI_BASE_URL: emulator.origin, LLM_TIMEOUT_MS: 90_000 }),
 			workerId: "test",
 		}),
 		call: async (path, init = {}) => {

@@ -27,8 +27,8 @@ export { canonicalize } from "#/value-check.ts";
 
 export type { DocumentType, FieldSpec, FieldType } from "#/fields.ts";
 
-export { llmConfigFromEnv } from "#/config.ts";
+export { llmConfig } from "#/config.ts";
 
-export type { LlmConfig } from "#/config.ts";
+export type { LlmConfig, LlmSettings } from "#/config.ts";
 
 export { answerSchema, parseStoredResponse } from "#/schema.ts";
