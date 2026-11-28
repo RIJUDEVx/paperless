@@ -11,6 +11,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 // The brief's three document types; `fixtures/expected-fields.json` lists their fields.
 export const DOCUMENT_TYPES = ["invoice", "lease", "market_report"] as const;
@@ -183,8 +184,39 @@ export const value = pgTable(
 		gapReason: text("gap_reason"),
 		ambiguous: boolean("ambiguous").notNull().default(false),
 		locations: jsonb("locations").$type<EvidenceLocation[]>().notNull().default([]),
+		// The same field in the newest earlier extracted version, when there is one.
+		previousValueId: uuid("previous_value_id").references((): AnyPgColumn => value.id),
+		// Whether the evidence or the value differs from the previous value (ADR-0005);
+		// null when there is no previous value.
+		changed: boolean("changed"),
 		...timestamps,
 	},
 	// One set of values per version, whatever the number of attempts (R11).
 	(table) => [uniqueIndex("value_version_field_idx").on(table.versionId, table.field)],
+);
+
+export const REVIEW_VERDICTS = ["approved", "corrected"] as const;
+
+export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
+
+// A reviewer's verdict on one value. Append-only: a value's latest review is its current
+// one, and earlier reviews stay as history. A correction sits beside the extracted value,
+// never replacing it (D22). A carried-over review copies an earlier version's review and
+// points at it.
+export const review = pgTable(
+	"review",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		valueId: uuid("value_id")
+			.notNull()
+			.references(() => value.id),
+		verdict: text("verdict", { enum: REVIEW_VERDICTS }).notNull(),
+		correctedValue: text("corrected_value"),
+		note: text("note"),
+		reviewerId: text("reviewer_id").notNull(),
+		reviewerName: text("reviewer_name").notNull(),
+		carriedFromReviewId: uuid("carried_from_review_id").references((): AnyPgColumn => review.id),
+		...timestamps,
+	},
+	(table) => [index("review_value_idx").on(table.valueId, table.createdAt)],
 );

@@ -5,6 +5,7 @@ import { requireReviewer } from "#/require-reviewer.ts";
 import { documentRoutes } from "#/routes/documents.ts";
 import { eventRoutes } from "#/routes/events.ts";
 import { readRoutes } from "#/routes/reads.ts";
+import { valueRoutes } from "#/routes/values.ts";
 
 // The public API the brief names, plus the routes the review UI needs. Better Auth
 // answers under /api/auth; everything else needs a signed-in reviewer.
@@ -15,9 +16,11 @@ export function createApp(deps: Deps) {
 		.use("/documents", requireReviewer(deps.auth))
 		.use("/documents/*", requireReviewer(deps.auth))
 		.use("/versions/*", requireReviewer(deps.auth))
+		.use("/values/*", requireReviewer(deps.auth))
 		.use("/events", requireReviewer(deps.auth))
 		.route("/", documentRoutes(deps))
 		.route("/", readRoutes(deps))
+		.route("/", valueRoutes(deps))
 		.route("/", eventRoutes(deps));
 }
 

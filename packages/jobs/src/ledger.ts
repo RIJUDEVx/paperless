@@ -1,40 +1,28 @@
-import { createHash } from "node:crypto";
-
 import type { Database } from "@paperless/db";
 import { document, documentVersion, extractionAttempt, value, versionFile } from "@paperless/db/domain";
-import type { DocumentType, FailureKind } from "@paperless/db/domain";
+import type { FailureKind } from "@paperless/db/domain";
 import type { ExtractedValue, ParsedPdf } from "@paperless/extraction";
-import { and, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
+
+import { carryReviews, matchPrevious, previousValues } from "#/carry-over.ts";
+import { abandon, holds, lockHeld } from "#/fence.ts";
+import type { Claim, VersionRef } from "#/fence.ts";
+import { createUploads } from "#/uploads.ts";
+
+export type { Claim, VersionRef } from "#/fence.ts";
+
+export type { NewDocument } from "#/uploads.ts";
 
 // The job ledger (ADR-0002): every fact about extraction lives here, in Postgres. Each
 // method is one transaction, and every write by a worker is fenced by its claim token
 // and the version's current attempt, so a stale or duplicate run can never write.
-
-export type Claim = {
-	attemptId: string;
-	claimToken: string;
-	versionId: string;
-	documentId: string;
-	documentType: DocumentType;
-	resumedFromAttemptId: string | null;
-};
 
 type ExtractionInput = {
 	bytes: Buffer;
 	parsed: ParsedPdf | null;
 	// A complete response an earlier attempt saved, and the attempt that made the call.
 	reusable: { attemptId: string; rawResponse: string } | null;
-};
-
-export type VersionRef = { documentId: string; versionId: string };
-
-export type NewDocument = {
-	id?: string;
-	type: DocumentType;
-	title: string;
-	filename: string;
-	bytes: Buffer;
 };
 
 type Failure = {
@@ -54,111 +42,13 @@ type Succeeded = {
 	reusedFromAttemptId: string | null;
 };
 
-type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
 const RESUME_HOPS = 3;
-
-// Only the attempt the version points at, holding its token, while running, may write.
-function holds(claim: Claim) {
-	return and(
-		eq(extractionAttempt.id, claim.attemptId),
-		eq(extractionAttempt.claimToken, claim.claimToken),
-		eq(extractionAttempt.state, "running"),
-	);
-}
-
-// Locks the attempt row when the claim still holds the version; the fence every write passes.
-async function lockHeld(tx: Tx, claim: Claim): Promise<boolean> {
-	const rows = await tx
-		.select({ id: extractionAttempt.id })
-		.from(extractionAttempt)
-		.innerJoin(documentVersion, eq(documentVersion.currentAttemptId, extractionAttempt.id))
-		.where(and(holds(claim), eq(documentVersion.status, "extracting")))
-		.for("update");
-
-	return rows.length === 1;
-}
-
-// Marks attempts abandoned and their versions failed as interrupted.
-async function abandon(tx: Tx, attemptIds: string[]): Promise<VersionRef[]> {
-	if (attemptIds.length === 0) {
-		return [];
-	}
-
-	await tx
-		.update(extractionAttempt)
-		.set({
-			state: "abandoned",
-			errorKind: "interrupted",
-			error: "The worker stopped while extracting.",
-			finishedAt: sql`now()`,
-		})
-		.where(inArray(extractionAttempt.id, attemptIds));
-
-	return await tx
-		.update(documentVersion)
-		.set({
-			status: "failed",
-			failureKind: "interrupted",
-			failureReason: "Extraction was interrupted by a restart or crash. Resume continues from where it stopped.",
-			updatedAt: sql`now()`,
-		})
-		.where(and(inArray(documentVersion.currentAttemptId, attemptIds), eq(documentVersion.status, "extracting")))
-		.returning({ documentId: documentVersion.documentId, versionId: documentVersion.id });
-}
 
 export function createLedger(db: Database, options: { leaseSeconds?: number } = {}) {
 	const lease = sql`now() + make_interval(secs => ${options.leaseSeconds ?? 60})`;
 
 	return {
-		// Upload and seed: a document with version 1 and a queued attempt. Null when a
-		// document with that id already exists (the seed runs on every `compose up`).
-		async createDocument(input: NewDocument): Promise<(VersionRef & { attemptId: string }) | null> {
-			return await db.transaction(async (tx) => {
-				const [created] = await tx
-					.insert(document)
-					.values({ id: input.id ?? crypto.randomUUID(), type: input.type, title: input.title })
-					.onConflictDoNothing()
-					.returning({ id: document.id });
-
-				if (!created) {
-					return null;
-				}
-
-				const [version] = await tx
-					.insert(documentVersion)
-					.values({
-						documentId: created.id,
-						number: 1,
-						originalFilename: input.filename,
-						byteSize: input.bytes.byteLength,
-						sha256: createHash("sha256").update(input.bytes).digest("hex"),
-					})
-					.returning({ id: documentVersion.id });
-
-				if (!version) {
-					throw new Error("inserting the version returned no row");
-				}
-
-				await tx.insert(versionFile).values({ versionId: version.id, bytes: input.bytes });
-
-				const [attempt] = await tx
-					.insert(extractionAttempt)
-					.values({ versionId: version.id, attemptNo: 1 })
-					.returning({ id: extractionAttempt.id });
-
-				if (!attempt) {
-					throw new Error("inserting the attempt returned no row");
-				}
-
-				await tx
-					.update(documentVersion)
-					.set({ currentAttemptId: attempt.id })
-					.where(eq(documentVersion.id, version.id));
-
-				return { documentId: created.id, versionId: version.id, attemptId: attempt.id };
-			});
-		},
+		...createUploads(db),
 
 		async markEnqueued(attemptId: string): Promise<void> {
 			await db
@@ -291,21 +181,29 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 				}
 
 				if (result.values.length > 0) {
-					await tx.insert(value).values(
-						result.values.map((extracted) => ({
-							versionId: claim.versionId,
-							attemptId: claim.attemptId,
-							field: extracted.field,
-							fieldType: extracted.fieldType,
-							value: extracted.value,
-							llmValue: extracted.llmValue,
-							evidence: extracted.evidence,
-							gapKind: extracted.gapKind,
-							gapReason: extracted.gapReason,
-							ambiguous: extracted.ambiguous,
-							locations: extracted.locations,
-						})),
-					);
+					const previous = await previousValues(tx, claim.versionId);
+
+					const inserted = await tx
+						.insert(value)
+						.values(
+							result.values.map((extracted) => ({
+								versionId: claim.versionId,
+								attemptId: claim.attemptId,
+								field: extracted.field,
+								fieldType: extracted.fieldType,
+								value: extracted.value,
+								llmValue: extracted.llmValue,
+								evidence: extracted.evidence,
+								gapKind: extracted.gapKind,
+								gapReason: extracted.gapReason,
+								ambiguous: extracted.ambiguous,
+								locations: extracted.locations,
+								...matchPrevious(extracted, previous.get(extracted.field)),
+							})),
+						)
+						.returning({ id: value.id, previousValueId: value.previousValueId, changed: value.changed });
+
+					await carryReviews(tx, inserted);
 				}
 
 				const outcome: PgUpdateSetSource<typeof extractionAttempt> = {
@@ -424,7 +322,7 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 		},
 
 		// Retry or resume a failed version: a new attempt that reuses whatever checkpoints
-		// the previous one left. Null when the version is not failed (409).
+		// the previous one left. Null (409) when the version is not failed or is not the latest.
 		async retry(versionId: string): Promise<(VersionRef & { attemptId: string }) | null> {
 			return await db.transaction(async (tx) => {
 				const [version] = await tx
@@ -438,6 +336,25 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 					.for("update");
 
 				if (version?.status !== "failed") {
+					return null;
+				}
+
+				// Only the document's latest version may run again, under the same lock as
+				// createVersion: retrying an older one would make two versions live at once.
+				await tx.select({ id: document.id }).from(document).where(eq(document.id, version.documentId)).for("update");
+
+				const [newer] = await tx
+					.select({ id: documentVersion.id })
+					.from(documentVersion)
+					.where(
+						and(
+							eq(documentVersion.documentId, version.documentId),
+							gt(documentVersion.number, sql`(select number from document_version where id = ${versionId})`),
+						),
+					)
+					.limit(1);
+
+				if (newer !== undefined) {
 					return null;
 				}
 

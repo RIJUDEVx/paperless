@@ -1,0 +1,81 @@
+{
+	"type": "diff",
+	"version": "9",
+	"dialect": "postgres",
+	"id": "ebafea8a-8ef4-4222-a28e-0fafdc450181",
+	"prevIds": ["9efa4fa8-e1fb-448b-bdec-1124b124d7e1"],
+	"footprints": [
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "review"],
+			"writes": [
+				"s|fk|public.review.review_carried_from_review_id_review_id_fkey",
+				"n|fk|public.review.review_carried_from_review_id_review_id_fkey",
+				"e|fk|public.review.review_carried_from_review_id_review_id_fkey",
+				"n|con|public.review.review_carried_from_review_id_review_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.review",
+				"n|sch|public",
+				"n|tbl|public.review",
+				"n|sch|public",
+				"n|col|public.review.carried_from_review_id",
+				"n|col|public.review.id",
+				"e|uniqueness|public.review.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "value"],
+			"writes": [
+				"s|fk|public.value.value_previous_value_id_value_id_fkey",
+				"n|fk|public.value.value_previous_value_id_value_id_fkey",
+				"e|fk|public.value.value_previous_value_id_value_id_fkey",
+				"n|con|public.value.value_previous_value_id_value_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.value",
+				"n|sch|public",
+				"n|tbl|public.value",
+				"n|sch|public",
+				"n|col|public.value.previous_value_id",
+				"n|col|public.value.id",
+				"e|uniqueness|public.value.id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "review",
+				"name": "review_carried_from_review_id_review_id_fkey",
+				"nameExplicit": false,
+				"columns": ["carried_from_review_id"],
+				"schemaTo": "public",
+				"tableTo": "review",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "NO ACTION",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "value",
+				"name": "value_previous_value_id_value_id_fkey",
+				"nameExplicit": false,
+				"columns": ["previous_value_id"],
+				"schemaTo": "public",
+				"tableTo": "value",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "NO ACTION",
+				"entityType": "fks"
+			}
+		}
+	]
+}

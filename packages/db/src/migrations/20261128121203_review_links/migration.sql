@@ -1,0 +1,2 @@
+ALTER TABLE "review" ADD CONSTRAINT "review_carried_from_review_id_review_id_fkey" FOREIGN KEY ("carried_from_review_id") REFERENCES "review"("id");--> statement-breakpoint
+ALTER TABLE "value" ADD CONSTRAINT "value_previous_value_id_value_id_fkey" FOREIGN KEY ("previous_value_id") REFERENCES "value"("id");

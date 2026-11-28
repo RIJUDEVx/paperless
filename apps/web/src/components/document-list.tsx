@@ -26,9 +26,17 @@ function progressText(summary: DocumentSummary): string {
 		return "—";
 	}
 
+	const { pending, carriedOver, approved, corrected } = summary.progress;
 	const gaps = summary.progress.gaps.absent + summary.progress.gaps.unproven + summary.progress.gaps.unanswered;
+	const reviewed = approved + corrected + carriedOver;
 
-	return `${summary.progress.pending} pending${gaps > 0 ? ` · ${gaps} gap${gaps === 1 ? "" : "s"}` : ""}`;
+	return [
+		pending > 0 ? `${pending} pending` : "reviewed",
+		gaps > 0 ? `${gaps} gap${gaps === 1 ? "" : "s"}` : null,
+		reviewed > 0 && pending > 0 ? `${reviewed} reviewed` : null,
+	]
+		.filter((part) => part !== null)
+		.join(" · ");
 }
 
 export default function DocumentList() {
