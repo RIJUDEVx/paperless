@@ -17,13 +17,22 @@ That one command starts Postgres, Redis, the AI emulator, the server, the worker
 3. Upload one of the PDFs in `fixtures/documents/` with its document type, e.g. the revised invoice `invoice-001.v2.pdf`. The page shows the extraction status and the current step live. The emulator only knows the sample documents; any other PDF needs `ANTHROPIC_API_KEY` (below), or it fails visibly as an LLM error.
 4. Review: **Approve** each value of the invoice you uploaded, or **Correct** one with a value and a note.
 5. Upload a new version: on the same page, choose `invoice-001.v2.pdf` under **New version**. After extraction, exactly the due date and the total wait for review, each beside its previous value and review. The other three show **carried over**.
-6. Try a crash: start an upload, then run `docker compose restart worker`. The page shows **Resume ▶**. Press it, and extraction continues without parsing the PDF again.
+6. Try a crash. The emulator answers in milliseconds, so slow it down first, then upload and restart the worker while the page says **Asking the LLM**:
+
+   ```sh
+   curl -s localhost:4014/_ai/rules | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const c=JSON.parse(s);c.timing={ttftMs:20000,chunkDelayMs:0};process.stdout.write(JSON.stringify(c))})' \
+     | curl -s -X PUT localhost:4014/_ai/rules -H 'content-type: application/json' --data @-
+   docker compose restart worker          # while the upload is extracting
+   curl -s -X POST localhost:4014/_ai/reset   # back to instant replies
+   ```
+
+   The page shows **Resume ▶**. Press it, and extraction continues without parsing the PDF again.
 
 **Real LLM.** By default the worker talks to the [`emulate`](https://emulate.dev/docs/ai) AI emulator, which answers with scripted replies for the sample documents. To use the real Anthropic API instead, run `ANTHROPIC_API_KEY=sk-... docker compose up`. Each version shows the provider and model that extracted it.
 
 ### API with curl
 
-Every endpoint needs a session. Public sign-up is off: reviewer accounts are provisioned, and `docker compose up` creates the demo reviewer. Sign in and keep the bearer token:
+Every endpoint except `GET /healthz` needs a session. Public sign-up is off: reviewer accounts are provisioned, and `docker compose up` creates the demo reviewer. Sign in and keep the bearer token:
 
 ```sh
 TOKEN=$(curl -s -D - -o /dev/null http://localhost:3000/api/auth/sign-in/email \
@@ -50,7 +59,7 @@ curl -s http://localhost:3000/documents/doc-invoice-001/versions -H "authorizati
 | `POST` | `/documents` | multipart `type` (`invoice`, `lease`, `market_report`), `file` (PDF, at most 10 MB), optional `title`. Returns 201 `queued` before any LLM call. |
 | `GET` | `/documents`, `/documents/:id` | The current version (the highest number), its status, and its values once `extracted`. A failed version carries `failureKind`, `failureReason` and `action` (`resume`, `retry` or `upload_new`). |
 | `GET` | `/documents/:id/progress` | Counts of pending, approved, corrected and carried-over values, plus gaps by class. |
-| `GET` | `/documents/:id/versions`, `/versions/:id` | Version history. A version includes its attempts with each one's prompt and raw response. |
+| `GET` | `/documents/:id/versions`, `/versions/:id` | Version history: the first lists a document's versions; the second returns one version with its values, every review per value, its parsed text, and its attempts with each one's prompt and raw response. |
 | `POST` | `/versions/:id/retry` | Retries or resumes a document's latest version when it is `failed`. Answers 409 otherwise (an older failed version offers no action). |
 | `POST` | `/documents/:id/versions` | multipart `file`: a revised PDF of the same document type. 201 `queued`; 409 while the current version is `queued` or `extracting`. |
 | `POST` | `/values/:id/review` | `{"verdict":"approve"}` or `{"verdict":"correct","value":"…","note":"…"}`. Only values of the current, extracted version; 409 otherwise, 400 for a correction without a value. |

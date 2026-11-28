@@ -207,8 +207,21 @@ describe("a revised version", () => {
 			body: pdfForm(fixture("invoice-001.v2.pdf"), {}),
 		});
 
+		const thirdVersion = v.parse(createdBody, await third.json());
+		const pending = await server.client.versions[":id"].$get({ param: { id: thirdVersion.versionId } });
+		const pendingBody = pending.status === 200 ? await pending.json() : null;
+		const queuedAttempt = pendingBody?.attempts[0]?.id;
+		const claim = await server.deps.ledger.claim(queuedAttempt ?? "", "test");
+
+		const whileExtracting = await server.call(`/documents/${documentId}/versions`, {
+			method: "POST",
+			body: pdfForm(fixture("invoice-001.v2.pdf"), {}),
+		});
+
 		expect(third.status).toBe(201);
 		expect(again.status).toBe(409);
+		expect(claim?.versionId).toBe(thirdVersion.versionId);
+		expect(whileExtracting.status).toBe(409);
 	});
 });
 

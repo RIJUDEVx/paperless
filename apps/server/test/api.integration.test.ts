@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { DocumentView } from "#/client.ts";
+import type { ReviewInput } from "#/reviews.ts";
 
 import { pdfForm, startServer } from "./harness.ts";
 import type { ServerHarness } from "./harness.ts";
@@ -200,6 +201,40 @@ describe("the API", () => {
 			await expect(versions.json()).resolves.toMatchObject({ versions: [{ id: document.versionId, number: 1 }] });
 			expect(pdf.headers.get("content-type")).toBe("application/pdf");
 			expect(bytes).toStrictEqual(new Uint8Array(fixture("invoice-001.pdf")));
+		});
+	});
+
+	describe("reviewing gaps", () => {
+		it("approves a gap as confirmed absent, and corrects another with the value the document lacks", async () => {
+			const document = await upload("market-report-excerpt-001.pdf", "market_report");
+			await extract(server, document);
+			const before = await getDocument(server, document.documentId);
+			const income = before.values.find((each) => each.field === "median_household_income");
+			const vacancy = before.values.find((each) => each.field === "vacancy_rate");
+
+			const review = async (valueId: string, body: ReviewInput) =>
+				await server.call(`/values/${valueId}/review`, {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(body),
+				});
+
+			const approved = await review(income?.id ?? "", { verdict: "approve", note: "Not in this report" });
+			const corrected = await review(vacancy?.id ?? "", { verdict: "correct", value: "4.3" });
+			const after = await getDocument(server, document.documentId);
+
+			expect([approved.status, corrected.status]).toStrictEqual([201, 201]);
+			expect(after.values.find((each) => each.field === "median_household_income")).toMatchObject({
+				status: "approved",
+				gap: { class: "absent" },
+				review: { verdict: "approved", note: "Not in this report" },
+			});
+			expect(after.values.find((each) => each.field === "vacancy_rate")).toMatchObject({
+				status: "corrected",
+				value: "4.2",
+				review: { correctedValue: "4.3" },
+			});
+			expect(after.progress).toMatchObject({ pending: 4, approved: 1, corrected: 1, gaps: { absent: 1 } });
 		});
 	});
 
