@@ -30,7 +30,7 @@ The review UI: TanStack Start, React 19, Tailwind v4 and shadcn (base-lyra, squa
 
 ## How it talks to the server
 
-- `/api/*` is proxied to the [server](../server/README.md) by `src/routes/api/$.ts`. The browser sees one origin, so session cookies need no CORS. `/api/auth` keeps its prefix; the other routes drop `/api`. If the server is down, the proxy answers 503 with a plain message.
+- `/api/*` is proxied to the [server](../server/README.md) by `src/routes/api/$.ts`. The browser sees one origin, so session cookies need no CORS. `/api/auth` keeps its prefix; the other routes drop `/api`. `lib/upstream.ts` builds the target, and a request's path can never change its host. If the server is down, the proxy answers 503 with a plain message.
 - Requests use the typed client from `@paperless/server/client` (`src/lib/api.ts`). A route the server changes breaks the build.
 - Live status comes from one `EventSource` per tab (`src/lib/live.ts`), read with `useSyncExternalStore`. A new snapshot after every reconnect means nothing missed stays missed. While the stream is down, a notice floats at the bottom of the screen (`components/connection-banner.tsx`).
 - Extraction progress uses the step events (`lib/steps.ts`, `components/extraction-progress.tsx`).
@@ -60,6 +60,7 @@ src/
     list-search.ts  filter and sort in the URL
     attention.ts    which value to show first
     highlight.ts    what the PDF viewer highlights
+    upstream.ts     where /api/* goes on the server
     progress.ts     gap and reviewed counts
     steps.ts        labels for extraction steps
     format.ts       document types, field labels, plurals
