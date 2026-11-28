@@ -12,7 +12,7 @@ The core requirements live in [`docs/plan/slice-1.md`](./plan/slice-1.md) §1 (R
 | Reconnect banner when the server connection drops | Tells the reviewer the screen may be stale until the stream reconnects | plan D26 |
 | Gap classes (absent / unproven / unanswered) | Tells the reviewer what kind of attention a gap needs | plan D24 |
 | Value check: a value must be readable from its own evidence | The brief requires only the verbatim check; this enforces "never calculate" and catches some decoys | [ADR-0004](./adr/0004-evidence-checks.md) |
-| Ambiguous-evidence flag with every location stored | Puts values whose quote matches in several places in front of the reviewer | ADR-0004 |
+| Ambiguous-evidence flag with up to five locations stored | Puts values whose quote matches in several places in front of the reviewer | ADR-0004 |
 | Evidence locations (character ranges + per-line boxes as page fractions) | Groundwork for highlighting evidence on the rendered PDF | plan §5 |
 | Better Auth with a seeded demo reviewer and a bearer token for curl | The brief has no auth | plan D3 |
 | Typed `hc` client from the server's routes | A changed route fails `pnpm check` | plan D4 |
@@ -36,8 +36,13 @@ The core requirements live in [`docs/plan/slice-1.md`](./plan/slice-1.md) §1 (R
 9. **Prompt and schema versioning**, so each attempt records which prompt version produced it, plus **prompt caching** on the static instruction prefix.
 10. **Retention and redaction** for stored prompts and responses, which contain client document text.
 11. **Prompt-injection hardening** beyond delimiting: test documents that contain instructions.
-12. **`GET /healthz`** reporting Postgres, Redis and LLM reachability. **Pagination** for `GET /documents`.
-13. **Deployment** with a public link (optional in the brief).
+12. **Review follow-ups** declined during the slice-1 review as out of scope:
+    - store the true match count of ambiguous evidence (the UI shows at most 5)
+    - a unit test for the live store's reconnect reducer
+    - move upload validation out of the route into a module testable without HTTP
+    - NFKC over code-point runs, so decomposed (NFD) PDF text matches composed quotes
+13. **`GET /healthz`** reporting Postgres, Redis and LLM reachability. **Pagination** for `GET /documents`.
+14. **Deployment** with a public link (optional in the brief).
 
 ## Notes for the README's 10,000-document section
 

@@ -128,7 +128,7 @@ Failures become gaps, in three classes:
 - **unproven**: a value was claimed but failed a check.
 - **unanswered**: the field was skipped.
 
-Evidence that matches in more than one place keeps every location and is flagged **ambiguous**. Field descriptions in the prompt steer the model past the sample documents' decoys: last quarter's vacancy rate, the two-bedroom rent, the late charge, and the "issued on" sentence in the revised invoice.
+Evidence that matches in more than one place keeps up to five locations and is flagged **ambiguous**. Field descriptions in the prompt steer the model past the sample documents' decoys: last quarter's vacancy rate, the two-bedroom rent, the late charge, and the "issued on" sentence in the revised invoice.
 
 ## Decisions the brief left open
 
