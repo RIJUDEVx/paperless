@@ -74,7 +74,7 @@ export default function DocumentList() {
 									<td className="px-4 py-2">
 										<span className="flex items-center gap-2">
 											<StatusBadge version={summary.currentVersion} />
-											{step === undefined ? null : (
+											{step === undefined || summary.currentVersion.status !== "extracting" ? null : (
 												<span className="text-muted-foreground text-xs">{stepLabel(step)}</span>
 											)}
 										</span>

@@ -41,7 +41,18 @@ function update(next: Partial<LiveState>): void {
 
 function receive(message: HubMessage): void {
 	if (message.type === "snapshot") {
-		update({ documents: new Map(message.documents.map((each) => [each.id, each])), ready: true });
+		// A reconnect may follow changes the stream missed: keep only steps of versions that
+		// are still extracting, or a finished row would show a stale step forever.
+		const running = new Set<string>();
+
+		for (const each of message.documents) {
+			if (each.currentVersion.status === "extracting") {
+				running.add(each.currentVersion.id);
+			}
+		}
+
+		const steps = new Map([...state.steps].filter(([versionId]) => running.has(versionId)));
+		update({ documents: new Map(message.documents.map((each) => [each.id, each])), steps, ready: true });
 
 		return;
 	}

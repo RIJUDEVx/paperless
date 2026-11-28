@@ -15,7 +15,7 @@ The **version status** (`queued`, `extracting`, `extracted`, `failed`) is what u
 | Succeed | worker | token matches, `running`, and version `extracting` with `current_attempt_id = A` | Insert every value, gaps included, exactly once. Set attempt → `succeeded` and version → `extracted`. After commit, publish. |
 | Fail | worker | same fence | Set attempt → `failed` with `error_kind` and `error`. Set version → `failed` with its reason. No values are written. After commit, publish. |
 | Checkpoint: parse | worker | token matches | Write `parsed_text`, `text_items` and `page_sizes` on the version `WHERE parsed_text IS NULL`. The text is fixed per version, so a later attempt reuses it. |
-| Interrupt on shutdown | worker, on SIGTERM | token matches and `running` | Set attempt → `abandoned` (`lost`) and version → `failed` with `failure_kind = 'interrupted'`. Publish, then exit. Compose gives it `stop_grace_period: 10s`. |
+| Interrupt on shutdown | worker, on SIGTERM | token matches and `running` | Set attempt → `abandoned` (`error_kind = interrupted`) and version → `failed` with `failure_kind = 'interrupted'`. Publish, then exit. Compose gives it `stop_grace_period: 10s`. |
 | Interrupt after a hard kill | sweeper | `running` and `lease_until < now()` | Same effect as on shutdown, then publish. |
 | Re-enqueue | sweeper | attempt `queued` and `enqueued_at` older than 10 s | `queue.add(jobId = A)` again, then bump `enqueued_at`. |
 | Retry or resume | server | version `failed` | Insert a new `queued` attempt with `resumed_from_attempt_id` set to the previous attempt, and set version → `queued`. If no row matches, return 409. |

@@ -11,7 +11,8 @@ const LOCAL_API = "http://localhost:3000";
 // so server-sent events arrive as they are written.
 async function proxy({ request }: { request: Request }): Promise<Response> {
 	const url = new URL(request.url);
-	const path = url.pathname.startsWith("/api/auth/") ? url.pathname : url.pathname.slice("/api".length);
+	const isAuth = url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/");
+	const path = isAuth ? url.pathname : url.pathname.slice("/api".length);
 	const headers = new Headers(request.headers);
 	headers.delete("host");
 

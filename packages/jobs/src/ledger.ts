@@ -5,6 +5,7 @@ import { document, documentVersion, extractionAttempt, value, versionFile } from
 import type { DocumentType, FailureKind } from "@paperless/db/domain";
 import type { ExtractedValue, ParsedPdf } from "@paperless/extraction";
 import { and, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 // The job ledger (ADR-0002): every fact about extraction lives here, in Postgres. Each
 // method is one transaction, and every write by a worker is fenced by its claim token
@@ -307,9 +308,9 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 					);
 				}
 
-				const outcome: Partial<typeof extractionAttempt.$inferInsert> = {
+				const outcome: PgUpdateSetSource<typeof extractionAttempt> = {
 					state: "succeeded",
-					finishedAt: new Date(),
+					finishedAt: sql`now()`,
 					prompt: result.prompt,
 					provider: result.provider,
 					model: result.model,
@@ -339,9 +340,9 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 					return false;
 				}
 
-				const outcome: Partial<typeof extractionAttempt.$inferInsert> = {
+				const outcome: PgUpdateSetSource<typeof extractionAttempt> = {
 					state: "failed",
-					finishedAt: new Date(),
+					finishedAt: sql`now()`,
 					errorKind: failure.kind,
 					error: failure.message,
 				};
