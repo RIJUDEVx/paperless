@@ -13,5 +13,15 @@ export const Route = createFileRoute("/login")({
 			throw redirect({ to: "/" });
 		}
 	},
+	// The one page a search engine may index: it describes the product and holds no data.
+	head: () => ({
+		meta: [
+			{ title: "Sign in · Paperless" },
+			{
+				name: "description",
+				content: "Sign in to review values extracted from your PDFs, each beside the passage it came from.",
+			},
+		],
+	}),
 	component: SignInForm,
 });

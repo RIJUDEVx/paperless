@@ -1,5 +1,7 @@
 {
   "name": "web",
+  "description": "The review UI: TanStack Start, with the PDF beside every extracted value.",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "imports": {

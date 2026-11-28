@@ -1,3 +1,5 @@
-# https://www.robotstxt.org/robotstxt.html
+# Public pages: the sign-in page. Signed-in pages also carry a noindex tag.
 User-agent: *
-Disallow:
+Disallow: /api/
+Disallow: /documents/
+Allow: /

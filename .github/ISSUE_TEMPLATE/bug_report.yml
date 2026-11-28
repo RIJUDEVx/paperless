@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work the way the README says it does.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Search the existing issues first. Security problems go to the private advisory form linked on the issue chooser, not here.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem. Name the sample document if one is involved.
+      placeholder: |
+        1. docker compose up
+        2. Open http://localhost:3001 and sign in
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How are you running it?
+      options:
+        - docker compose (the full stack)
+        - Local dev (pnpm dev:web with the backend in compose)
+        - Something else (describe below)
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or version
+      description: Output of `git rev-parse --short HEAD`, if you built from source.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output from `docker compose logs server worker`. Remove anything private, such as a document's text.
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Chrome 140 on macOS 15

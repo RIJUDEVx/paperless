@@ -1,5 +1,25 @@
 {
   "name": "paperless",
+  "description": "Review LLM-extracted values from PDFs against the exact passage each came from.",
+  "keywords": [
+    "pdf",
+    "llm",
+    "extraction",
+    "human-in-the-loop",
+    "review",
+    "tanstack-start",
+    "hono",
+    "turborepo"
+  ],
+  "homepage": "https://github.com/RIJUDEVx/paperless#readme",
+  "bugs": {
+    "url": "https://github.com/RIJUDEVx/paperless/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RIJUDEVx/paperless.git"
+  },
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "scripts": {

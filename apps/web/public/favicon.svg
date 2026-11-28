@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Paperless</title>
+  <rect width="64" height="64" fill="#101216"/>
+  <g transform="translate(16 16) scale(1.6)" fill="none" stroke="#e6e6e6" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 2.5h7.5l3.5 3.5v11.5h-11z"/>
+    <path d="M12 2.5V6h3.5"/>
+    <path d="M7 8.5h6" opacity="0.5"/>
+    <rect x="6.25" y="10.5" width="7.5" height="2.5" fill="#f1dc7a" stroke="none"/>
+    <path d="M7 15h4" opacity="0.5"/>
+  </g>
+</svg>

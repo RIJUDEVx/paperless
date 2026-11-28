@@ -1,5 +1,7 @@
 {
   "name": "@paperless/db",
+  "description": "Drizzle schema, migrations and the database handle.",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

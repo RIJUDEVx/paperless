@@ -1,5 +1,7 @@
 {
   "name": "@paperless/auth",
+  "description": "Better Auth configuration for reviewer sign-in.",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
