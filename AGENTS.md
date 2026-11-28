@@ -22,24 +22,26 @@ The reviewers test these. Each one holds on every code path, including retries a
 Before calling work done:
 
 1. **Orient**: read the brief's section for the area and the matching `GLOSSARY.md` terms.
-2. **Verify**: `pnpm check` (lint and types) and `pnpm test`, both green. The integration tier needs Docker running.
+2. **Verify**: `pnpm check` (lint and types) and `pnpm test`, both green; `pnpm test:e2e` for anything a reviewer sees. Integration and e2e need Docker running.
 3. **Decide**: a choice the brief leaves open becomes an ADR in `docs/adr/` (format: the `grilling` skill), and the README's decisions section links it.
 4. **Docs**: user-visible behaviour goes in `README.md`.
 
 # Rules
 
-- **Root scripts only**: `pnpm check`, `pnpm fix`, `pnpm test` (or one tier: `pnpm test:unit`, `pnpm test:integration`), `pnpm build`, `pnpm db:*`. Each runs through Turbo, which caches it against the right inputs.
+- **Root scripts only**: `pnpm check`, `pnpm fix`, `pnpm test` (or one tier: `pnpm test:unit`, `pnpm test:integration`), `pnpm test:e2e`, `pnpm build`, `pnpm db:*`. Each runs through Turbo, which caches it against the right inputs.
 - **Root cause**: a failing check gets fixed and re-run until green. A justified exception is a scoped entry in `oxlint.config.ts` `overrides` with its reason; `oxlint-disable`, `@ts-ignore`, and `any` need the user's yes first.
 - **Catalogs**: `catalogMode: strict`. A new dependency gets an entry in `pnpm-workspace.yaml` and `catalog:` in the manifest.
 - **`#/` imports**: a package names its own files through `#/` with the real extension (`#/lib/auth-client.ts`). TypeScript adds no extension to package.json `imports` targets.
-- **Generated files** (`routeTree.gen.ts`, `packages/db/src/schema/auth.ts`, `packages/db/src/migrations/`) change through their generator.
+- **Generated files** (`routeTree.gen.ts`, `packages/db/src/schema/auth.ts`, `packages/db/src/migrations/`) change through their generator. Vendored code (`packages/ui/src/vendor/`) changes by re-pulling it from its registry.
 
 # Testing
 
 A test earns its place by catching a named defect.
 
-- **Integration is the default.** Every tested behaviour above crosses a Postgres, Redis, or LLM seam, so prove it in `test/*.integration.test.ts` against real containers (`@paperless/db/test-database`). The LLM is the one seam to fake, with recorded responses that include a hallucinated quote and a malformed reply.
-- **Unit tests** (`*.unit.test.ts` beside the module) cover pure logic such as evidence normalisation and carry-over matching, as properties or as a named list of failure cases.
+- **Integration is the default.** Every tested behaviour above crosses a Postgres, Redis, or LLM seam, so prove it in `test/*.integration.test.ts` against real containers: Postgres from `@paperless/db/test-database`, Redis and the AI emulator from `@paperless/testkit`. The LLM is the one seam to fake, and the emulator fakes it: tests swap scenarios (hallucinated quote, malformed reply, slow reply, provider error) with `emulator.setRules`.
+- **E2E** (`pnpm test:e2e`, `apps/e2e/test/*.e2e.test.ts`): Playwright against the full `docker compose` stack. It proves the reviewer's experience, including container restarts. Uncached; needs Docker.
+- **Unit tests are the exception**: only for what no integration test can reach, such as the normalisation round-trip property and the strict-schema keyword guard (Anthropic rejects what the emulator accepts). Each sits beside its module as `*.unit.test.ts`.
+- **No sleeps, no wall-clock bounds**: wait on a signal (an event, a resolved promise); move time through a seam (`ledger.sweepExpired(lookaheadSeconds)`).
 - **Delete restatements**: a test that changes whenever the implementation changes asserts the implementation.
 
 # Reach

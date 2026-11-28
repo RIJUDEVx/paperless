@@ -1,24 +1,138 @@
 name: paperless
 
+# `docker compose up` starts everything, runs migrations once, and seeds version 1 of
+# the three fixture documents (R2). Every value has a default, so no .env file is needed.
+# Set ANTHROPIC_API_KEY to extract with the real Anthropic API instead of the emulator.
+# Postgres and Redis are not published; use `docker compose exec postgres psql -U postgres
+# paperless` and `docker compose exec redis redis-cli`.
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/paperless
+  REDIS_URL: redis://redis:6379
+  AI_BASE_URL: http://ai:4014
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-paperless-dev-secret-change-me-in-production}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3001}
+  # The server's own origin, for curl against port 3000.
+  TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:3000}
+
 services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    volumes:
+      - paperless_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d paperless"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Coordinates work only (ADR-0002); `noeviction` so queue keys are never evicted.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # The AI emulator standing in for the Anthropic API (D1, D11).
+  ai:
+    build:
+      context: .
+      dockerfile: docker/ai.Dockerfile
+    environment:
+      EMULATE_BASE_URL: http://ai:4014
+    ports:
+      - "4014:4014"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4014/_ai/rules').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot: migrations, then the idempotent seed. Server and worker wait for it.
+  migrate:
+    build: &backend-build
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    command: ["node", "apps/server/src/bin/migrate-and-seed.ts"]
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  server:
+    build: *backend-build
+    command: ["node", "apps/server/src/main.ts"]
+    init: true
+    environment:
+      <<: *backend-env
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  worker:
+    build: *backend-build
+    command: ["node", "apps/worker/src/main.ts"]
+    init: true
+    # SIGTERM marks the running attempt interrupted before exit (D26).
+    stop_grace_period: 10s
+    environment: *backend-env
+    depends_on:
+      redis:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-      secrets:
-        - web_env
     init: true
+    environment:
+      NODE_ENV: production
+      API_URL: http://server:3000
     ports:
       - "3001:3001"
-    env_file:
-      - path: apps/web/.env
-        required: false
-    environment:
-      BETTER_AUTH_URL: http://localhost:3001
-      CORS_ORIGIN: http://localhost:3001
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/paperless
     depends_on:
-      postgres:
+      server:
         condition: service_healthy
     healthcheck:
       test:
@@ -26,36 +140,13 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://localhost:3001/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:3001/login').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
       start_period: 10s
-    restart: unless-stopped
-
-  postgres:
-    image: postgres:18
-    container_name: paperless-postgres
-    environment:
-      POSTGRES_DB: paperless
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-    ports:
-      - "5432:5432"
-    volumes:
-      - paperless_postgres_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     restart: unless-stopped
 
 volumes:
   paperless_postgres_data:
-
-# BuildKit makes these available only while install/build commands run.
-secrets:
-  web_env:
-    file: apps/web/.env

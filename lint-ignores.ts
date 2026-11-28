@@ -19,6 +19,9 @@ export const sharedIgnorePatterns = [
 	"**/.agents",
 	"**/skills-lock.json",
 	"**/index.css",
+	// Vendored from the Dot Matrix shadcn registry (dotmatrix.zzzzshawn.cloud); kept close
+	// to upstream so a registry update applies cleanly, so neither linted nor reformatted.
+	"packages/ui/src/vendor/**",
 	// The take-home's sample documents and manifests stay byte-identical to upstream.
 	"fixtures/**",
 ];

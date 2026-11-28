@@ -1,125 +1,184 @@
 # paperless
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Start, Self, and more.
+A PDF goes in, an LLM extracts the fields its document type expects, each with a verbatim evidence quote, and a reviewer checks every value against that quote. This is the Lomi Labs take-home ([brief](https://github.com/Lomi-Labs/take-home-assignment/blob/main/README.md)). Domain terms are in [GLOSSARY.md](./GLOSSARY.md).
 
-## Features
+**Status:** slice 1 is built: upload, extraction, live status, reading values and gaps, crash and `FLUSHALL` recovery, retry and resume. Slice 2 (review actions, new versions, carry-over) is not built yet. The [requirements tracker](./docs/plan/slice-1.md) lists every requirement in the brief and which slice covers it.
 
-- **TypeScript** - For type safety and improved developer experience
-- **TanStack Start** - SSR framework with TanStack Router
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Drizzle** - TypeScript-first ORM
-- **PostgreSQL** - Database engine
-- **Authentication** - Better-Auth
-- **Turborepo** - Optimized monorepo build system
+## Run it
 
-## Getting Started
+```sh
+docker compose up
+```
 
-First, install the dependencies:
+That one command starts Postgres, Redis, the AI emulator, the server, the worker and the web app. It runs migrations once and seeds version 1 of the three sample documents. No `.env` file is needed.
 
-```bash
+1. Open <http://localhost:3001>. The sign-in form is prefilled with the demo reviewer (`reviewer@paperless.local` / `paperless-review`); press **Sign In**.
+2. The three seeded documents reach `extracted` within seconds. Open the **market report**: every value sits beside its evidence, and `median_household_income` is a gap of class **absent**, because the report never states it.
+3. Upload one of the PDFs in `fixtures/documents/` with its document type, e.g. the revised invoice `invoice-001.v2.pdf`. The page shows the extraction status and the current step live. The emulator only knows the sample documents; any other PDF needs `ANTHROPIC_API_KEY` (below), or it fails visibly as an LLM error.
+4. Try a crash: start an upload, then run `docker compose restart worker`. The page shows **Resume ▶**. Press it, and extraction continues without parsing the PDF again.
+
+**Real LLM.** By default the worker talks to the [`emulate`](https://emulate.dev/docs/ai) AI emulator, which answers with scripted replies for the sample documents. To use the real Anthropic API instead, run `ANTHROPIC_API_KEY=sk-... docker compose up`. Each version shows the provider and model that extracted it.
+
+### API with curl
+
+Every endpoint needs a session. Public sign-up is off: reviewer accounts are provisioned, and `docker compose up` creates the demo reviewer. Sign in and keep the bearer token:
+
+```sh
+TOKEN=$(curl -s -D - -o /dev/null http://localhost:3000/api/auth/sign-in/email \
+  -H 'content-type: application/json' \
+  -d '{"email":"reviewer@paperless.local","password":"paperless-review"}' \
+  | grep -i '^set-auth-token' | cut -d' ' -f2 | tr -d '\r')
+
+curl -s http://localhost:3000/documents -H "authorization: Bearer $TOKEN"
+curl -s http://localhost:3000/documents -H "authorization: Bearer $TOKEN" \
+  -F type=invoice -F file=@fixtures/documents/invoice-001.pdf
+curl -s http://localhost:3000/documents/doc-invoice-001 -H "authorization: Bearer $TOKEN"
+curl -s http://localhost:3000/documents/doc-invoice-001/progress -H "authorization: Bearer $TOKEN"
+```
+
+| Method | Path | |
+|---|---|---|
+| `POST` | `/documents` | multipart `type` (`invoice`, `lease`, `market_report`), `file` (PDF, at most 10 MB), optional `title`. Returns 201 `queued` before any LLM call. |
+| `GET` | `/documents`, `/documents/:id` | The current version (the highest number), its status, and its values once `extracted`. A failed version carries `failureKind`, `failureReason` and `action` (`resume`, `retry` or `upload_new`). |
+| `GET` | `/documents/:id/progress` | Counts of pending, approved, corrected and carried-over values, plus gaps by class. |
+| `GET` | `/documents/:id/versions`, `/versions/:id` | Version history. A version includes its attempts with each one's prompt and raw response. |
+| `POST` | `/versions/:id/retry` | Retries or resumes a `failed` version. Answers 409 for any other status. |
+| `GET` | `/events` | Server-sent events: a snapshot, then every change. |
+
+## Repository layout
+
+```
+apps/
+  web/        TanStack Start review UI. Proxies /api to the server, so sessions stay same-origin.
+  server/     Hono API, Better Auth, SSE, and the migrate-and-seed command
+  worker/     BullMQ consumer that runs extraction attempts
+  e2e/        Playwright tests against docker compose
+packages/
+  extraction/ parse PDF → LLM → evidence checks → locate. No database, no queue.
+  jobs/       Postgres job ledger and its Redis adapters, shared by server and worker
+  db/         Drizzle schema and migrations
+  auth/       Better Auth config
+  ui/         shadcn primitives and the Dot Matrix loader
+  testkit/    containers for tests (Redis, AI emulator)
+  config/     tsconfig and the Vitest test tiers
+fixtures/     the brief's sample documents, unchanged
+```
+
+The packages split along what changes for different reasons:
+- **`extraction`** is one deep module. You give it a PDF and an LLM config, and it returns checked values. Its interface stays put when the queue or the database changes.
+- **`jobs`** holds every rule about who may write what and when (ADR-0002), so the server and the worker cannot drift apart.
+- **`server` and `worker`** are separate processes, so an upload never waits behind an LLM call, and "kill the worker" means one specific thing.
+
+The backend runs its TypeScript directly on Node's type stripping. There is no build step, so the code that runs is the code under review.
+
+## Schema
+
+- **`document`**: id, type, title. Seeded documents keep the manifest ids, such as `doc-invoice-001`.
+- **`document_version`**: one row per uploaded PDF, numbered from 1 and never changed or deleted.
+  - Holds the user-visible extraction status (`queued`, `extracting`, `extracted`, `failed`), the failure kind and reason, and `current_attempt_id`.
+  - The **parsed text**, text items and page sizes are written once, right after parsing. They are the only text evidence is checked against, and version N keeps its own text after N+1 exists.
+- **`version_file`**: the PDF bytes, in their own table so no list query reads them ([ADR-0003](./docs/adr/0003-pdf-bytes-in-postgres.md)).
+- **`extraction_attempt`**: one row per run against a version (first run, retry, resume).
+  - It holds the internal state, the lease and claim token, the prompt, the raw response, model, usage, and errors.
+  - At most one attempt per version is live, enforced by a partial unique index.
+- **`value`**: one row per field per version, `unique(version_id, field)`.
+  - A value is either data with its evidence, or a gap with a kind and a reason.
+  - It also stores the model's raw value, an ambiguity flag, and evidence locations: character ranges plus one box per line, as page fractions.
+- **Slice 2 additions:** reviews reference values. A correction sits beside the extracted value and never replaces it, so every stored value keeps its verbatim evidence and history stays append-only.
+
+## How extraction is coordinated
+
+Postgres is the job ledger; Redis only wakes workers up ([ADR-0002](./docs/adr/0002-postgres-job-ledger.md)). A BullMQ job just says "look at attempt X" (`attempts: 1`, no kept jobs).
+
+**Upload.** One transaction writes the version, its file and a `queued` attempt. The server then enqueues with a 500 ms cap: Redis can be down without the upload waiting.
+
+**Run.**
+1. A worker claims the attempt with a conditional update, so a duplicate delivery or a second worker gets nothing.
+2. It renews a 60 s lease every 15 s.
+3. It saves the parsed text and the LLM response as **checkpoints** as soon as each exists.
+4. It writes every value in a single fenced transaction: only the version's current attempt, holding its claim token, can commit.
+
+**Failure handling.**
+
+| What happens | Result |
+|---|---|
+| Parse or LLM error | The version is `failed` with its reason and raw response, and offers Retry. |
+| `docker compose restart worker` | The worker catches SIGTERM and marks its run **interrupted** before exiting. The browser shows Resume at once. |
+| `kill -9` or OOM | The sweeper (every 10 s, in server and worker) finds the expired lease and marks the run interrupted within 60 s. The version is never stuck in `extracting`. |
+| Resume | Reuses the parsed text, and the saved LLM response if one arrived, so the LLM is not called twice. |
+| `FLUSHALL` | Only wake-up hints are lost. A running worker still commits. Queued attempts are re-enqueued by the sweeper, which reads only Postgres. |
+| Redis down | Uploads still succeed. The sweeper enqueues once Redis is back. Live updates fall back to Postgres polling. |
+| A process wakes up late | Its writes fail the fence and roll back, so values exist once per version. |
+
+**Live updates** ([ADR-0001](./docs/adr/0001-sse-redis-push-postgres-fallback.md)):
+- The worker publishes a small event on one Redis channel after every commit.
+- Each server process holds one subscriber and pushes full document summaries read from Postgres, coalescing bursts of changes.
+- Pub/sub is fire-and-forget, so one indexed Postgres query covers missed events: every 15 s while Redis is healthy, every 2 s while it is down, and only while someone is watching.
+- The browser opens one `EventSource` per tab and shows a banner while it reconnects.
+
+## Evidence checks
+
+([ADR-0004](./docs/adr/0004-evidence-checks.md)) A value is kept only if both checks pass against its own version's parsed text:
+
+1. **Verbatim check.** The evidence must appear in the text after normalisation: NFKC, curly quotes and dashes folded, and *all* whitespace removed. Removing whitespace matters because lease clauses wrap mid-sentence and the invoice pads with runs of spaces.
+2. **Value check.** The value must be readable from its own evidence. Numbers compare as whole tokens, so `4` never passes on `4.2%`. Dates may be written several ways. Calculated values fail.
+
+Failures become gaps, in three classes:
+- **absent**: the field is not in the document.
+- **unproven**: a value was claimed but failed a check.
+- **unanswered**: the field was skipped.
+
+Evidence that matches in more than one place keeps up to five locations and is flagged **ambiguous**. Field descriptions in the prompt steer the model past the sample documents' decoys: last quarter's vacancy rate, the two-bedroom rent, the late charge, and the "issued on" sentence in the revised invoice.
+
+## Decisions the brief left open
+
+| Decision | Choice | Why |
+|---|---|---|
+| Poll, stream or refresh | SSE with Redis push and a Postgres fallback | Statuses change while a reviewer watches; [ADR-0001](./docs/adr/0001-sse-redis-push-postgres-fallback.md). |
+| Redis/Postgres line | Postgres holds every fact; Redis only wakes workers up | `FLUSHALL` must lose nothing; [ADR-0002](./docs/adr/0002-postgres-job-ledger.md). |
+| Correction model | Beside the value, never replacing it | Every stored value keeps verifiable evidence. |
+| New version while extracting | **Reject** with 409 (slice 2 endpoint). The UI shows a progress screen meanwhile. | The simplest rule that cannot mix versions. |
+| Parsed text: store or re-parse | Store once, never change | Version N's checks always use version N's text. |
+| Crash recovery | Surface it as **interrupted**, resume on request | The reviewer sees what happened; resuming reuses checkpoints. |
+| Framework | Hono (the brief suggests Express, Nest or Fastify) | A typed client shared with the UI: a changed route breaks `pnpm check`. |
+| PDF storage | Postgres `bytea`, in its own table, for now | One system of record; [ADR-0003](./docs/adr/0003-pdf-bytes-in-postgres.md). |
+
+## Development
+
+```sh
 pnpm install
+pnpm check              # lint and types, all packages (Turbo)
+pnpm test               # unit + integration; needs Docker (Testcontainers)
+pnpm test:e2e           # Playwright against docker compose
 ```
 
-## Database Setup
+Integration tests run against real Postgres, Redis and AI emulator containers. They cover duplicate delivery, two workers on one attempt, Redis down at upload, `FLUSHALL` before and during a run, a hard kill with the late run fenced out, SIGTERM, resume without a second LLM call, a malformed reply then retry, a hallucinated quote, decoy values, upload validation, and SSE through both Redis and the fallback.
 
-This project uses PostgreSQL with Drizzle ORM.
+## Cut for time and next steps
 
-1. Make sure you have a PostgreSQL database set up.
-2. Update your `apps/web/.env` file with your PostgreSQL connection details.
+**Slice 2 (not built):**
+- `POST /documents/:id/versions` (409 while extracting)
+- reviews
+- carry-over when evidence is unchanged
+- previous value shown beside a changed value
 
-3. Apply the schema to your database:
+The schema and API already leave room for all of these.
 
-```bash
-pnpm run db:push
-```
+**Next:**
+- PDF rendering with evidence highlighted, using the stored boxes
+- golden evals against real providers
+- System One models (Jev) to check that a quote supports its value
 
-Then, run the development server:
+All are listed in [docs/enhancements.md](./docs/enhancements.md).
 
-```bash
-pnpm run dev
-```
+**Known limits:**
+- Every browser reaches Better Auth through the web proxy, so its sign-in rate limit sees one client IP. The proxy should forward `X-Forwarded-For`.
+- The SSE fallback query scans every recently changed document, not only the ones being watched. That's cheap with its index, but it should be scoped at scale.
 
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the fullstack application.
+## At 10,000 documents
 
-## UI Customization
-
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
-
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
-
-### Add more shared components
-
-Run this from the project root to add more primitives to the shared UI package:
-
-```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
-```
-
-Import shared components like this:
-
-```tsx
-import { Button } from "@paperless/ui/components/button";
-```
-
-### Add app-specific blocks
-
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
-
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation; run `pnpm run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-Bun's automatic env loading is disabled in `bunfig.toml`; the framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
-
-## Deployment
-
-### Docker Compose
-
-- Target: web + server
-- Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
-- Build images: pnpm run docker:build
-- Start: pnpm run docker:up
-- Logs: pnpm run docker:logs
-- Stop: pnpm run docker:down
-
-Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
-
-For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
-
-## Project Structure
-
-```
-paperless/
-├── apps/
-│   └── web/         # Fullstack application (React + TanStack Start)
-├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
-│   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
-```
-
-## Available Scripts
-
-- `pnpm run dev`: Start all applications in development mode
-- `pnpm run build`: Build all applications
-- `pnpm run dev:web`: Start only the web application
-- `pnpm run check-types`: Check TypeScript types across all apps
-- `pnpm run db:push`: Push schema changes to database
-- `pnpm run db:generate`: Generate database client/types
-- `pnpm run db:migrate`: Run database migrations
-- `pnpm run db:studio`: Open database studio UI
-- `pnpm run docker:build`: Build the Docker Compose images
-- `pnpm run docker:up`: Build and start the Docker Compose stack
-- `pnpm run docker:logs`: Tail logs from the Docker Compose stack
-- `pnpm run docker:down`: Stop the Docker Compose stack
-
-## Better Auth Schema Generation
-
-After changing auth plugins or schema options, run `pnpm run auth:generate` from the project root. The script runs the Better Auth CLI through `varlock run` from the owning app directory, loading the auth instance from `src/services.ts`. Review the schema changes, then use your ORM's migration workflow to apply them.
+- PDF bytes move to object storage (S3 or R2), and the version keeps the key.
+- The sweeper already uses `SKIP LOCKED` and partial indexes. It would also need batching and a cap per tick.
+- SSE: list pages paginate and stream only visible documents. Fan-out moves to Postgres `LISTEN/NOTIFY` or a small event service.
+- Cost and model routing should come from measured evals. Each attempt already stores its token usage.
+- Stored prompts and responses need a retention and redaction policy, because they contain client text.

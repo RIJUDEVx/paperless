@@ -1,0 +1,32 @@
+{
+  "name": "@paperless/worker",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "lint": "ultracite check",
+    "fix": "ultracite fix",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@paperless/db": "workspace:*",
+    "@paperless/extraction": "workspace:*",
+    "@paperless/jobs": "workspace:*",
+    "ioredis": "catalog:"
+  },
+  "devDependencies": {
+    "@paperless/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

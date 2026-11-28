@@ -11,15 +11,12 @@
     "dev": "vite dev",
     "check-types": "vite build && tsc --noEmit",
     "env:generate": "varlock codegen",
-    "auth:generate": "varlock run -- pnpm dlx auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes",
     "lint": "ultracite check",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "fix": "ultracite fix"
   },
   "dependencies": {
-    "@paperless/auth": "workspace:*",
-    "@paperless/db": "workspace:*",
     "@paperless/ui": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-form": "catalog:",
@@ -27,7 +24,6 @@
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@varlock/vite-integration": "catalog:",
-    "better-auth": "catalog:",
     "evlog": "catalog:",
     "lucide-react": "catalog:",
     "next-themes": "catalog:",
@@ -37,7 +33,11 @@
     "sonner": "catalog:",
     "tailwindcss": "catalog:",
     "varlock": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@paperless/server": "workspace:*",
+    "better-auth": "catalog:",
+    "hono": "catalog:",
+    "valibot": "catalog:"
   },
   "devDependencies": {
     "@paperless/config": "workspace:*",

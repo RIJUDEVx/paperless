@@ -1,0 +1,40 @@
+{
+  "name": "@paperless/server",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/app.ts",
+    "./client": "./src/client.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "lint": "ultracite check",
+    "fix": "ultracite fix",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "migrate": "node src/bin/migrate-and-seed.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "catalog:",
+    "@paperless/auth": "workspace:*",
+    "@paperless/db": "workspace:*",
+    "@paperless/jobs": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "hono": "catalog:",
+    "ioredis": "catalog:",
+    "@paperless/extraction": "workspace:*",
+    "valibot": "catalog:"
+  },
+  "devDependencies": {
+    "@paperless/config": "workspace:*",
+    "@paperless/testkit": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

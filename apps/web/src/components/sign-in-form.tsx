@@ -8,19 +8,16 @@ import { z } from "zod";
 
 import { authClient } from "#/lib/auth-client.ts";
 
-import Loader from "./loader";
-
-export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
+export default function SignInForm() {
 	const navigate = useNavigate({
 		from: "/",
 	});
 
-	const { isPending } = authClient.useSession();
-
 	const form = useForm({
+		// The seeded demo reviewer (README); change both in production.
 		defaultValues: {
-			email: "",
-			password: "",
+			email: "reviewer@paperless.local",
+			password: "paperless-review",
 		},
 		onSubmit: async ({ value }) => {
 			await authClient.signIn.email(
@@ -31,7 +28,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 				{
 					onSuccess: () => {
 						void navigate({
-							to: "/dashboard",
+							to: "/",
 						});
 						toast.success("Sign in successful");
 					},
@@ -49,13 +46,12 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 		},
 	});
 
-	if (isPending) {
-		return <Loader />;
-	}
-
 	return (
 		<div className="mx-auto mt-10 w-full max-w-md p-6">
-			<h1 className="mb-6 text-center text-3xl font-bold">Welcome Back</h1>
+			<h1 className="mb-6 text-center text-2xl font-medium">Sign in to review</h1>
+			<p className="text-muted-foreground mb-6 text-center text-sm">
+				Demo reviewer: reviewer@paperless.local / paperless-review
+			</p>
 
 			<form
 				onSubmit={(e) => {
@@ -123,12 +119,6 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 					)}
 				</form.Subscribe>
 			</form>
-
-			<div className="mt-4 text-center">
-				<Button variant="link" onClick={onSwitchToSignUp} className="text-indigo-600 hover:text-indigo-800">
-					Need an account? Sign Up
-				</Button>
-			</div>
 		</div>
 	);
 }
