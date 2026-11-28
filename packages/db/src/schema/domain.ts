@@ -11,6 +11,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 // The brief's three document types; `fixtures/expected-fields.json` lists their fields.
 export const DOCUMENT_TYPES = ["invoice", "lease", "market_report"] as const;
@@ -184,7 +185,7 @@ export const value = pgTable(
 		ambiguous: boolean("ambiguous").notNull().default(false),
 		locations: jsonb("locations").$type<EvidenceLocation[]>().notNull().default([]),
 		// The same field in the newest earlier extracted version, when there is one.
-		previousValueId: uuid("previous_value_id"),
+		previousValueId: uuid("previous_value_id").references((): AnyPgColumn => value.id),
 		// Whether the evidence or the value differs from the previous value (ADR-0005);
 		// null when there is no previous value.
 		changed: boolean("changed"),
@@ -214,7 +215,7 @@ export const review = pgTable(
 		note: text("note"),
 		reviewerId: text("reviewer_id").notNull(),
 		reviewerName: text("reviewer_name").notNull(),
-		carriedFromReviewId: uuid("carried_from_review_id"),
+		carriedFromReviewId: uuid("carried_from_review_id").references((): AnyPgColumn => review.id),
 		...timestamps,
 	},
 	(table) => [index("review_value_idx").on(table.valueId, table.createdAt)],

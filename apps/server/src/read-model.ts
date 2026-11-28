@@ -34,7 +34,6 @@ function actionFor(status: ExtractionStatus, failureKind: FailureKind | null): F
 	return failureKind === "parse" ? "upload_new" : "retry";
 }
 
-// Slice 1 has no reviews yet, so every value of an extracted version is pending.
 type ReviewRow = typeof review.$inferSelect;
 
 function statusOf(latest: ReviewRow | null): ValueStatus {

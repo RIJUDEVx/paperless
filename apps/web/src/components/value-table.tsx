@@ -44,6 +44,9 @@ function ValueCell({ value }: { value: ValueView }) {
 				</span>
 			) : null}
 			{value.review === null ? null : <span className="text-muted-foreground text-xs">{reviewText(value.review)}</span>}
+			{value.changed === false && value.status === "pending" ? (
+				<span className="text-muted-foreground text-xs">Unchanged from the previous version (not reviewed there)</span>
+			) : null}
 			{value.changed === true && value.previous !== null ? (
 				<span className="rounded border border-sky-500/30 bg-sky-500/5 px-2 py-1 text-xs text-sky-100">
 					Changed. Previously{" "}
@@ -81,7 +84,11 @@ export default function ValueTable({ values }: { values: ValueView[] }) {
 			<tbody>
 				{ordered.map((value) => (
 					<tr key={value.id} className={`border-t align-top ${value.status === "carried_over" ? "opacity-70" : ""}`}>
-						<th scope="row" aria-label={fieldLabel(value.field)} className="px-4 py-3 text-left font-normal">
+						<th
+							scope="row"
+							aria-label={`${fieldLabel(value.field)}, ${STATUS[value.status].label}`}
+							className="px-4 py-3 text-left font-normal"
+						>
 							<div className="grid gap-1">
 								<span className="capitalize">{fieldLabel(value.field)}</span>
 								<span className={`w-fit rounded border px-2 py-0.5 text-xs ${STATUS[value.status].style}`}>
