@@ -1,5 +1,7 @@
 {
   "name": "@paperless/worker",
+  "description": "Extraction worker: claims attempts from the Postgres ledger and runs the LLM.",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "imports": {

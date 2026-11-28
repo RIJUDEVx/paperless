@@ -1,5 +1,7 @@
 {
   "name": "@paperless/jobs",
+  "description": "The Postgres job ledger and its Redis adapters, shared by server and worker.",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "imports": {

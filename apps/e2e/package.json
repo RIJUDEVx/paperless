@@ -1,5 +1,7 @@
 {
   "name": "@paperless/e2e",
+  "description": "Playwright end-to-end tests for the reviewer's experience, run against the docker compose stack.",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "scripts": {

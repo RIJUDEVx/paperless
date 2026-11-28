@@ -8,5 +8,8 @@ export const Route = createFileRoute("/_auth/")({
 	beforeLoad: ({ search }) => {
 		rememberListSearch(search);
 	},
+	head: () => ({
+		meta: [{ title: "Documents · Paperless" }],
+	}),
 	component: DocumentList,
 });

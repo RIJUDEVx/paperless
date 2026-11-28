@@ -1,5 +1,7 @@
 {
   "name": "@paperless/testkit",
+  "description": "Containers for integration tests: Redis and the AI emulator.",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "imports": {

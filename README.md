@@ -1,5 +1,7 @@
 # paperless
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+
 A PDF goes in, an LLM extracts the fields its document type expects, each with a verbatim evidence quote, and a reviewer checks every value against that quote. This is the Lomi Labs take-home ([brief](https://github.com/Lomi-Labs/take-home-assignment/blob/main/README.md)). Domain terms are in [GLOSSARY.md](./GLOSSARY.md).
 
 **Status:** both slices are built. Slice 1: upload, extraction, live status, values and gaps, crash and `FLUSHALL` recovery, retry and resume. Slice 2: review (approve or correct), revised versions, and carry-over of unchanged reviews. The [requirements tracker](./docs/plan/slice-1.md) lists every requirement in the brief.
@@ -83,6 +85,22 @@ packages/
   config/     tsconfig and the Vitest test tiers
 fixtures/     the brief's sample documents, unchanged
 ```
+
+Every app and package has its own README, covering its public interface, configuration, tests and the rules for changing it:
+
+| | |
+|---|---|
+| [apps/web](./apps/web/README.md) | Screens, the review keyboard, and how the UI talks to the server |
+| [apps/server](./apps/server/README.md) | Routes, the review rules, live updates, and configuration |
+| [apps/worker](./apps/worker/README.md) | How one extraction attempt runs, and recovery |
+| [apps/e2e](./apps/e2e/README.md) | Each end-to-end test and what it proves |
+| [packages/extraction](./packages/extraction/README.md) | The parse, LLM and evidence-check pipeline |
+| [packages/jobs](./packages/jobs/README.md) | The Postgres ledger, the fence, the sweeper and carry-over |
+| [packages/db](./packages/db/README.md) | The schema, the tables, and how to change them |
+| [packages/auth](./packages/auth/README.md) | Sign-in, bearer tokens and the reviewer account |
+| [packages/testkit](./packages/testkit/README.md) | Containers for integration tests, and the emulator |
+| [packages/ui](./packages/ui/README.md) | The shared components, palette and rules |
+| [packages/config](./packages/config/README.md) | Shared TypeScript and Vitest configuration |
 
 The packages split along what changes for different reasons:
 - **`extraction`** is one deep module. You give it a PDF and an LLM config, and it returns checked values. Its interface stays put when the queue or the database changes.
@@ -178,6 +196,8 @@ pnpm test               # unit + integration; needs Docker (Testcontainers)
 pnpm test:e2e           # Playwright against docker compose
 ```
 
+Set-up, the code rules and the pull request process are in [CONTRIBUTING.md](./CONTRIBUTING.md).
+
 Integration tests run against real Postgres, Redis and AI emulator containers. They cover duplicate delivery, two workers on one attempt, Redis down at upload, `FLUSHALL` before and during a run, a hard kill with the late run fenced out, SIGTERM, resume without a second LLM call, a malformed reply then retry, a hallucinated quote, decoy values, upload validation, and SSE through both Redis and the fallback.
 
 ## Cut for time and next steps
@@ -201,3 +221,15 @@ All are listed in [docs/enhancements.md](./docs/enhancements.md).
 - SSE: list pages paginate and stream only visible documents. Fan-out moves to Postgres `LISTEN/NOTIFY` or a small event service.
 - Cost and model routing should come from measured evals. Each attempt already stores its token usage.
 - Stored prompts and responses need a retention and redaction policy, because they contain client text.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the set-up, the commands, the code rules and what a pull request needs. The [Code of Conduct](./CODE_OF_CONDUCT.md) applies to every space the project uses.
+
+## Security
+
+Report a vulnerability privately through [GitHub's security advisories](https://github.com/RIJUDEVx/paperless/security/advisories/new), not in a public issue. [SECURITY.md](./SECURITY.md) lists what is in scope, and the demo credentials and the development secret that are published on purpose.
+
+## License
+
+Paperless is licensed under the [Apache License, Version 2.0](./LICENSE). See [NOTICE](./NOTICE) for the copyright line. The sample documents in `fixtures/` came with the take-home brief. The Apache licence covers this project's code, not those files; check the brief's terms before redistributing them.

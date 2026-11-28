@@ -1,0 +1,35 @@
+name: Feature request
+description: A change to what a reviewer can do, or to how a document is extracted.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Paperless keeps a narrow scope: every value must point at the exact passage it came from. Say how your idea keeps that promise.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the task a reviewer or operator can't do today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What you'd like to happen, from the reviewer's point of view.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues and this isn't a duplicate.
+          required: true
+        - label: I understand that a value without verbatim evidence is not stored as a value.
+          required: true

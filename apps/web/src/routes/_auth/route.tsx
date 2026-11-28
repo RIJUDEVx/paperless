@@ -17,6 +17,10 @@ export const Route = createFileRoute("/_auth")({
 
 		return { session: data };
 	},
+	// Documents are private to their reviewers, so no search engine may index these pages.
+	head: () => ({
+		meta: [{ name: "robots", content: "noindex, nofollow" }],
+	}),
 	component: AuthLayout,
 });
 
