@@ -212,7 +212,7 @@ export default defineConfig({
 		{
 			// `redirect()` is TanStack Router's documented control-flow value for
 			// route guards, deliberately thrown instead of constructed as an Error.
-			files: ["apps/web/src/routes/_auth/route.tsx"],
+			files: ["apps/web/src/routes/_auth/route.tsx", "apps/web/src/routes/login.tsx"],
 			rules: { "typescript/only-throw-error": "off" },
 		},
 		{

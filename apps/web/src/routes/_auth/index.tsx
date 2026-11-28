@@ -1,17 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import DocumentList from "#/components/document-list.tsx";
-import UploadForm from "#/components/upload-form.tsx";
+import { listSearch, rememberListSearch } from "#/lib/list-search.ts";
 
 export const Route = createFileRoute("/_auth/")({
-	component: DocumentsPage,
+	validateSearch: listSearch,
+	beforeLoad: ({ search }) => {
+		rememberListSearch(search);
+	},
+	component: DocumentList,
 });
-
-function DocumentsPage() {
-	return (
-		<main className="mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6">
-			<UploadForm />
-			<DocumentList />
-		</main>
-	);
-}

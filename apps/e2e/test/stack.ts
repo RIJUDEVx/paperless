@@ -54,8 +54,8 @@ export async function signIn(page: Page): Promise<void> {
 
 export async function upload(page: Page, type: "Invoice" | "Lease" | "Market report", file: string): Promise<void> {
 	await page.goto("/");
-	await page.getByLabel("Document type").selectOption({ label: type });
 	await page.getByLabel("PDF").setInputFiles(`${FIXTURES}${file}`);
-	await page.getByRole("button", { name: "Upload" }).click();
+	await page.getByRole("radio", { name: type, exact: true }).check({ force: true });
+	await page.getByRole("button", { name: "Upload and extract" }).click();
 	await expect(page).toHaveURL(/\/documents\//u);
 }

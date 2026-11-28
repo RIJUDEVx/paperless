@@ -21,28 +21,36 @@ The core requirements live in [`docs/plan/slice-1.md`](./plan/slice-1.md) §1 (R
 | Dot Matrix loaders | Status display | plan D5 |
 | Attempt metadata per version (state, model, provider, timings, error kind, token usage) | Makes R17 inspectable and supports the 10,000-document cost note | plan §4, §7 |
 
+## Built after slice 2 (the production UI pass)
+
+| Enhancement | Why | Where |
+|---|---|---|
+| The version's PDF beside its values, with the selected value's evidence highlighted | The reviewer checks a value against the page itself, not only the quote | `pdf-viewer.tsx`, pdf.js, the stored boxes |
+| Keyboard review: `J`/`K` move, `A` approve, `C` correct, `Esc` cancel; the next pending value is selected after each review | Reviewing five values takes five keystrokes | `value-list.tsx` |
+| Drag-and-drop upload with the type guessed from the file name, and client-side PDF and size checks | Fewer steps, and a wrong file is caught before it is sent | `upload-form.tsx` |
+| Document list filters (needs review, in progress, failed, reviewed) with counts, review progress bars, and a first-run empty state | Attention first, and a new reviewer knows what to do | `document-list.tsx` |
+| Sign-in page that shows what the review screen does, with the sample invoice | A first-time visitor understands the product before signing in | `sign-in-form.tsx` |
+
 ## Planned next (TODO, in rough priority)
 
-1. **Highlight evidence on the rendered PDF**, from the stored boxes and `GET /versions/:id/pdf`.
-2. **Attempt history panel** per version: prompt, raw response, timings, model, error. Debugging without a database client.
-3. **Keyboard review** (S2): `a` approve, `c` correct, `j`/`k` next value.
-4. **Review filters**: ambiguous, gaps, changed since the previous version.
-5. **Same-hash version dedupe**: a double-submitted identical PDF returns the existing version instead of creating v3. Plus an optional `Idempotency-Key` header on uploads.
-6. **Golden evals (`pnpm eval`)**, run against real providers and never in CI. Per-field accuracy, correct gaps, decoys passed over, cost and latency per configuration (Sonnet only, Haiku only, Haiku → Sonnet escalation), on the four fixtures plus altered copies (a value removed, a decoy added). Includes R22's exact two-field re-review. Results go into the README.
-7. **System One models** (Jev via TypeSafe; the emulator already speaks its `/v1/systemone` route):
+1. **Attempt history panel** per version: prompt, raw response, timings, model, error. Debugging without a database client.
+2. **Value filters** on the review screen: ambiguous, gaps, changed since the previous version.
+3. **Same-hash version dedupe**: a double-submitted identical PDF returns the existing version instead of creating v3. Plus an optional `Idempotency-Key` header on uploads.
+4. **Golden evals (`pnpm eval`)**, run against real providers and never in CI. Per-field accuracy, correct gaps, decoys passed over, cost and latency per configuration (Sonnet only, Haiku only, Haiku → Sonnet escalation), on the four fixtures plus altered copies (a value removed, a decoy added). Includes R22's exact two-field re-review. Results go into the README.
+5. **System One models** (Jev via TypeSafe; the emulator already speaks its `/v1/systemone` route):
    - *Evidence check:* a yes/no question per kept value ("does this evidence state field F = V?") to catch a real quote attached to the wrong field. Its probability also orders the review queue.
    - *Document type classification:* a choice question over the three types, to suggest or check the uploader's pick.
-8. **PDF bytes to object storage** (S3 or R2). Trigger and scope in [ADR-0003](./adr/0003-pdf-bytes-in-postgres.md).
-9. **Prompt and schema versioning**, so each attempt records which prompt version produced it, plus **prompt caching** on the static instruction prefix.
-10. **Retention and redaction** for stored prompts and responses, which contain client document text.
-11. **Prompt-injection hardening** beyond delimiting: test documents that contain instructions.
-12. **Review follow-ups** declined during the slice-1 review as out of scope:
+6. **PDF bytes to object storage** (S3 or R2). Trigger and scope in [ADR-0003](./adr/0003-pdf-bytes-in-postgres.md).
+7. **Prompt and schema versioning**, so each attempt records which prompt version produced it, plus **prompt caching** on the static instruction prefix.
+8. **Retention and redaction** for stored prompts and responses, which contain client document text.
+9. **Prompt-injection hardening** beyond delimiting: test documents that contain instructions.
+10. **Review follow-ups** declined during the slice-1 review as out of scope:
     - store the true match count of ambiguous evidence (the UI shows at most 5)
     - a unit test for the live store's reconnect reducer
     - move upload validation out of the route into a module testable without HTTP
     - NFKC over code-point runs, so decomposed (NFD) PDF text matches composed quotes
-13. **`GET /healthz`** reporting Postgres, Redis and LLM reachability. **Pagination** for `GET /documents`.
-14. **Deployment** with a public link (optional in the brief).
+11. **`GET /healthz`** reporting Postgres, Redis and LLM reachability. **Pagination** for `GET /documents`.
+12. **Deployment** with a public link (optional in the brief).
 
 ## Notes for the README's 10,000-document section
 

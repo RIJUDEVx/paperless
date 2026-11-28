@@ -5,8 +5,6 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createMiddleware } from "@tanstack/react-start";
 import { evlogErrorHandler } from "evlog/nitro/v3";
 
-import Header from "../components/header";
-
 import appCss from "../index.css?url";
 
 export type RouterAppContext = { queryClient: QueryClient };
@@ -28,6 +26,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 			{
 				title: "Paperless",
 			},
+			{
+				name: "description",
+				content: "Review LLM-extracted values from PDFs against the exact passage each came from.",
+			},
 		],
 		links: [
 			{
@@ -47,10 +49,7 @@ function RootDocument() {
 				<HeadContent />
 			</head>
 			<body>
-				<div className="grid h-svh grid-rows-[auto_1fr]">
-					<Header />
-					<Outlet />
-				</div>
+				<Outlet />
 				<Toaster richColors />
 				<TanStackRouterDevtools position="bottom-left" />
 				<Scripts />
