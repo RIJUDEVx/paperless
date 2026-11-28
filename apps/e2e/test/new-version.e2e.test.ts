@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 
 import { FIXTURES, signIn, upload } from "./stack.ts";
@@ -57,4 +59,33 @@ test("after a revised invoice, only the due date and total wait for review; the 
 	}
 
 	await page.screenshot({ path: "test-results/revised-invoice.png", fullPage: true });
+
+	// Version 1 opens as it was: its own values, reviews and PDF, with nothing to change.
+	await page.getByRole("button", { name: "Version 2 of 2" }).click();
+	await page.getByRole("menuitemradio", { name: /^Version 1/u }).click();
+
+	await expect(page.getByText("Version 1 is an earlier version. It is read-only.")).toBeVisible();
+	await expect(page).toHaveURL(/[?&]version=1/u);
+	await expect(page.getByText("5 of 5 values reviewed")).toBeVisible();
+	const oldTotal = page.getByRole("listitem", { name: "Total amount, approved" });
+
+	await expect(oldTotal.getByText("5230.29", { exact: true })).toBeVisible();
+	await expect(oldTotal.getByText("“Total Due: $5,230.29”")).toBeVisible();
+	await expect(page.getByRole("listitem", { name: "Vendor name, corrected" }).getByText("“Title case”")).toBeVisible();
+	await expect(page.getByRole("button", { name: /^(?:Approve|Correct) /u })).toHaveCount(0);
+	await page.keyboard.press("c");
+	await expect(page.getByRole("button", { name: "Save correction" })).toHaveCount(0);
+
+	// The link survives a reload, and the PDF it loads is version 1's file.
+	const earlierPdf = page.waitForResponse((response) => /\/api\/versions\/[^/]+\/pdf$/u.test(response.url()));
+	await page.reload();
+	const pdfResponse = await earlierPdf;
+	const served = await pdfResponse.body();
+	expect(served.equals(readFileSync(`${FIXTURES}invoice-001.pdf`))).toBe(true);
+	await expect(page.getByText("Version 1 is an earlier version. It is read-only.")).toBeVisible();
+	await page.screenshot({ path: "test-results/earlier-version.png", fullPage: true });
+
+	await page.getByRole("button", { name: "Open the current version" }).click();
+	await expect(page.getByText("2 pending review")).toBeVisible();
+	await expect(page).not.toHaveURL(/version=/u);
 });

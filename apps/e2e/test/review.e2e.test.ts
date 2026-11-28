@@ -56,6 +56,27 @@ test("a failed extraction shows its reason, and Retry extracts it", async ({ pag
 	await expect(page.getByText("extracted").filter({ visible: true })).toBeVisible();
 });
 
+test("a PDF that cannot be read fails with its reason, and can be retried", async ({ page }) => {
+	await signIn(page);
+	await page
+		.getByLabel("PDF")
+		.setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 broken") });
+	await page.getByRole("radio", { name: "Lease", exact: true }).check({ force: true });
+	await page.getByRole("button", { name: "Upload and extract" }).click();
+
+	await expect(page.getByText("The PDF could not be read")).toBeVisible();
+	await expect(page.getByRole("link", { name: "Upload a new document" })).toBeVisible();
+
+	const retried = page.waitForResponse((response) => response.url().endsWith("/retry"));
+	await page.getByRole("button", { name: "Retry" }).click();
+	const response = await retried;
+	expect(response.status()).toBe(202);
+
+	// The same file fails the same way, and stays retryable.
+	await expect(page.getByRole("button", { name: "Retry" })).toBeEnabled();
+	await expect(page.getByText("The PDF could not be read")).toBeVisible();
+});
+
 test("restarting the worker mid-extraction offers Resume, which completes it", async ({ page }) => {
 	await signIn(page);
 	await setEmulatorRules(

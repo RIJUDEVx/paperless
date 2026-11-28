@@ -42,7 +42,7 @@ Environment variables used by the helpers:
 
 There are eight tests in two files. Each one below lists what it does and what it asserts.
 
-### `test/review.e2e.test.ts`: seven tests
+### `test/review.e2e.test.ts`: eight tests
 
 **1. The three seeded documents are extracted, with values beside their evidence and gaps by class.**
 - Signs in and reads the document list.
@@ -64,7 +64,12 @@ There are eight tests in two files. Each one below lists what it does and what i
 - Resets the emulator to its normal replies, then presses **Retry**.
 - Checks that the version reaches **extracted**.
 
-**4. Restarting the worker mid-extraction offers Resume, which completes it.**
+**4. A PDF that cannot be read fails with its reason, and can be retried.**
+
+- Uploads a file with a PDF signature and nothing readable after it.
+- The page shows the reason, **Retry** and a link to upload a new document. Retry is accepted, and the same file fails the same way again.
+
+**5. Restarting the worker mid-extraction offers Resume, which completes it.**
 - Sets an emulator rule that holds the reply for 30 seconds (`ttftMs`), so the extraction stays in the LLM step.
 - Uploads the lease, then waits for the progress list to show **Asking the LLM** as the current step (`aria-current="step"`).
 - Restarts the `worker` container. The worker's SIGTERM handler marks the run interrupted.
@@ -72,18 +77,18 @@ There are eight tests in two files. Each one below lists what it does and what i
 - Resets the emulator, then presses **Resume**.
 - Checks that the version reaches **extracted**. Resume reuses the saved parse, so the PDF is not parsed again.
 
-**5. Restarting the server shows the reconnect notice until the stream is back.**
+**6. Restarting the server shows the reconnect notice until the stream is back.**
 - Restarts the `server` container.
 - Checks that the notice "Connection to the server lost" appears.
 - Checks that the notice goes away within 60 seconds, when the stream reconnects.
 
-**6. Live updates come back after the server has been down long enough for the stream to give up.**
+**7. Live updates come back after the server has been down long enough for the stream to give up.**
 - Stops the `server` container, and waits for the response from `/api/events` with status 503. The browser's event stream has been refused.
 - Checks that the notice is visible.
 - Starts the server again.
 - Checks that the notice goes away within 60 seconds. The stream must reconnect by itself, without a page reload.
 
-**7. The list keeps its filter, sort and scroll, and a document its selected value, across a round trip.**
+**8. The list keeps its filter, sort and scroll, and a document its selected value, across a round trip.**
 - Selects the **Needs review** filter, and sorts by **Document**.
 - Scrolls the market report into view, and records the scroll position.
 - Opens the market report, and checks that the selected value is "Report quarter" with the state **pending**.
@@ -94,7 +99,7 @@ There are eight tests in two files. Each one below lists what it does and what i
 
 ### `test/new-version.e2e.test.ts`: one test
 
-**8. After a revised invoice, only the due date and total wait for review; the rest carry over.** This is the brief's re-extraction scenario, end to end.
+**9. After a revised invoice, only the due date and total wait for review; the rest carry over.** This is the brief's re-extraction scenario, end to end.
 - Signs in, and uploads `invoice-001.pdf` as an Invoice.
 - Checks that the document shows **5 pending review**.
 - Approves the invoice number, issue date, due date and total amount, checking after each one that the card reads **approved**.
@@ -105,7 +110,8 @@ There are eight tests in two files. Each one below lists what it does and what i
 - Checks that the due date reads **pending**, with "Changed from 2025-10-14 · approved", and that the total reads **pending**, with "Changed from 5230.29 · approved".
 - Checks that the vendor name still reads "Meridian Office Supplies LLC", is **carried over**, and keeps the quote "Title case".
 - Checks that the invoice number and issue date are **carried over**.
-- Saves `revised-invoice.png`.
+- Then opens version 1 from the version menu: its own values, reviews and PDF, read-only, still there after a reload.
+- Saves `revised-invoice.png` and `earlier-version.png`.
 
 ## Helpers
 

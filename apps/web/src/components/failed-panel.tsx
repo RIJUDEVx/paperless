@@ -15,8 +15,8 @@ async function retry(versionId: string): Promise<void> {
 	}
 }
 
-// A failed version is a state, not a dead end (R12): its reason, and the one action
-// that can move it forward.
+// A failed version is a state, not a dead end (R12): its reason, and what can
+// move it forward. An unreadable PDF can be retried too, but a new file is likelier to help.
 export default function FailedPanel({ version }: { version: VersionSummary }) {
 	const queryClient = useQueryClient();
 
@@ -41,23 +41,22 @@ export default function FailedPanel({ version }: { version: VersionSummary }) {
 					<p className="text-muted-foreground text-sm">{version.failureReason}</p>
 				</div>
 			</div>
-			<div className="pl-7">
+			<div className="flex flex-wrap items-center gap-4 pl-7">
+				<Button
+					type="button"
+					disabled={mutation.isPending}
+					onClick={() => {
+						mutation.mutate(version.id);
+					}}
+				>
+					{interrupted ? <Play /> : <RotateCw />}
+					{interrupted ? "Resume" : "Retry"}
+				</Button>
 				{version.action === "upload_new" ? (
 					<Link to="/" className="text-sm underline underline-offset-4">
 						Upload a new document
 					</Link>
-				) : (
-					<Button
-						type="button"
-						disabled={mutation.isPending}
-						onClick={() => {
-							mutation.mutate(version.id);
-						}}
-					>
-						{interrupted ? <Play /> : <RotateCw />}
-						{interrupted ? "Resume" : "Retry"}
-					</Button>
-				)}
+				) : null}
 			</div>
 		</section>
 	);
