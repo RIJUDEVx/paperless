@@ -12,6 +12,41 @@ The Hono API that the web app and curl use. It handles sign-in, uploads, reads, 
 - **Sweeper.** `main.ts` starts the sweeper from `@paperless/jobs`, which runs every 10 seconds. It recovers expired leases and re-enqueues queued work, so the server also heals the stack after a Redis outage.
 - **Typed client** (`src/client.ts`). `createClient` and the response types, exported as `@paperless/server/client`. The web app imports these, so a route change that the web app doesn't match fails `pnpm check`.
 
+## API
+
+Every endpoint except `GET /healthz` needs a session. Public sign-up is off: reviewer accounts are provisioned, and `docker compose up` creates the demo reviewer. Sign in and keep the bearer token:
+
+```sh
+TOKEN=$(curl -s -D - -o /dev/null http://localhost:3000/api/auth/sign-in/email \
+  -H 'content-type: application/json' \
+  -d '{"email":"reviewer@paperless.local","password":"paperless-review"}' \
+  | grep -i '^set-auth-token' | cut -d' ' -f2 | tr -d '\r')
+
+curl -s http://localhost:3000/documents -H "authorization: Bearer $TOKEN"
+curl -s http://localhost:3000/documents -H "authorization: Bearer $TOKEN" \
+  -F type=invoice -F file=@fixtures/documents/invoice-001.pdf
+curl -s http://localhost:3000/documents/doc-invoice-001 -H "authorization: Bearer $TOKEN"
+curl -s http://localhost:3000/documents/doc-invoice-001/progress -H "authorization: Bearer $TOKEN"
+
+# review a value (ids come from GET /documents/:id)
+curl -s http://localhost:3000/values/<value-id>/review -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"verdict":"correct","value":"2025-10-15","note":"typo"}'
+# upload a revised version
+curl -s http://localhost:3000/documents/doc-invoice-001/versions -H "authorization: Bearer $TOKEN" \
+  -F file=@fixtures/documents/invoice-001.v2.pdf
+```
+
+| Method | Path | |
+|---|---|---|
+| `POST` | `/documents` | multipart `type` (`invoice`, `lease`, `market_report`), `file` (PDF, at most 10 MB), optional `title`. Returns 201 `queued` before any LLM call. |
+| `GET` | `/documents`, `/documents/:id` | The current version (the highest number), its status, and its values once `extracted`. A failed version carries `failureKind`, `failureReason` and `action` (`resume`, `retry` or `upload_new`). |
+| `GET` | `/documents/:id/progress` | Counts of pending, approved, corrected and carried-over values, plus gaps by class. |
+| `GET` | `/documents/:id/versions`, `/versions/:id` | Version history: the first lists a document's versions; the second returns one version with its values, every review per value, its parsed text, and its attempts with each one's prompt and raw response. |
+| `POST` | `/versions/:id/retry` | Retries or resumes a document's latest version when it is `failed`. Answers 409 otherwise (an older failed version offers no action). |
+| `POST` | `/documents/:id/versions` | multipart `file`: a revised PDF of the same document type. 201 `queued`; 409 while the current version is `queued` or `extracting`. |
+| `POST` | `/values/:id/review` | `{"verdict":"approve"}` or `{"verdict":"correct","value":"…","note":"…"}`. Only values of the current, extracted version; 409 otherwise, 400 for a correction without a value. A correction is stored in the field's canonical form (`$2,350` → `2350.00`); one equal to the extracted value is stored as an approval. A verdict identical to the latest review is not stored again: 200 with `"recorded": false` instead of 201. The response says which `verdict` was stored. |
+| `GET` | `/events` | Server-sent events: a snapshot, then every change. |
+
 ## Review rules
 
 The rules live here so that every client gets them, not just the browser.

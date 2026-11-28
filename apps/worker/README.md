@@ -57,12 +57,16 @@ Run from the repo root:
 
 ## Try it
 
+The emulator answers in milliseconds, so slow it down first. Then upload a PDF, and restart the worker while the page says **Asking the LLM**:
+
 ```sh
-docker compose up
-docker compose restart worker   # while an upload is extracting: the page shows Resume
+curl -s localhost:4014/_ai/rules | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const c=JSON.parse(s);c.timing={ttftMs:20000,chunkDelayMs:0};process.stdout.write(JSON.stringify(c))})' \
+  | curl -s -X PUT localhost:4014/_ai/rules -H 'content-type: application/json' --data @-
+docker compose restart worker          # while the upload is extracting
+curl -s -X POST localhost:4014/_ai/reset   # back to instant replies
 ```
 
-To slow the emulator down so you have time to restart, use the commands in the [root README](../../README.md#run-it).
+The page shows **Resume**. Press it, and extraction continues without parsing the PDF again.
 
 ## Layout
 
