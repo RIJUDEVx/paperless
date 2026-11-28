@@ -88,7 +88,9 @@ export default function DocumentDetail({ documentId }: { documentId: string }) {
 
 			{version.status === "failed" ? <FailedPanel version={version} /> : null}
 
-			{version.status === "extracted" && document.currentVersion.status === "extracted" ? (
+			{version.status === "extracted" &&
+			document.currentVersion.id === version.id &&
+			document.currentVersion.status === "extracted" ? (
 				<section className="bg-card rounded-lg border">
 					<p className="border-b px-4 py-3 text-sm">{summaryText(document.progress, gaps)}</p>
 					<ValueTable values={document.values} />
