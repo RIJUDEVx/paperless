@@ -227,6 +227,14 @@ export default defineConfig({
 			rules: { "landmines/max-exports-per-module": "off" },
 		},
 		{
+			// A package's `src/index.ts` is its interface: it re-exports the module's
+			// functions and the types callers need to use them. Splitting it into several
+			// entry points would scatter one module's interface across import paths.
+			// Drizzle schema modules export one table per name for the same reason.
+			files: ["packages/*/src/index.ts", "packages/db/src/schema/index.ts", "packages/db/src/schema/domain.ts"],
+			rules: { "landmines/max-exports-per-module": "off" },
+		},
+		{
 			// `buttonVariants`/`markerVariants` are part of the shadcn public API;
 			// relocating them to satisfy Fast Refresh changes the module layout.
 			files: ["packages/ui/src/components/button.tsx", "packages/ui/src/components/marker.tsx"],

@@ -4,7 +4,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema/auth": "./src/schema/auth.ts",
-    "./test-database": "./test/database.ts"
+    "./test-database": "./test/database.ts",
+    "./domain": "./src/schema/domain.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",
@@ -31,5 +32,8 @@
     "typescript": "catalog:",
     "varlock": "catalog:",
     "vitest": "catalog:"
+  },
+  "imports": {
+    "#/*": "./src/*"
   }
 }

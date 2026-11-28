@@ -1,0 +1,117 @@
+import type { FieldType } from "#/fields.ts";
+import { normalize } from "#/normalize.ts";
+
+// The value check (ADR-0004): a value must be readable from its own evidence, which
+// makes "never calculate" something we enforce rather than ask for.
+
+const MONTHS = [
+	"january",
+	"february",
+	"march",
+	"april",
+	"may",
+	"june",
+	"july",
+	"august",
+	"september",
+	"october",
+	"november",
+	"december",
+];
+
+const NUMBER_TOKEN = /\d[\d,]*(?:\.\d+)?/gu;
+const MONTH_PATTERN = MONTHS.join("|");
+const ISO_DATE = /\b(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})\b/gu;
+
+const MONTH_DAY_YEAR = new RegExp(
+	`\\b(?<monthName>${MONTH_PATTERN})\\.?\\s+(?<day>\\d{1,2}),?\\s+(?<year>\\d{4})\\b`,
+	"giu",
+);
+
+const DAY_MONTH_YEAR = new RegExp(
+	`\\b(?<day>\\d{1,2})\\s+(?<monthName>${MONTH_PATTERN})\\.?,?\\s+(?<year>\\d{4})\\b`,
+	"giu",
+);
+
+const US_DATE = /\b(?<month>\d{1,2})\/(?<day>\d{1,2})\/(?<year>\d{4})\b/gu;
+const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/u;
+const NUMBER_NOISE = /[$,\s%]|USD|percent/giu;
+
+function toIso(groups: Record<string, string | undefined> | undefined): string | null {
+	const year = Number(groups?.year);
+
+	const month =
+		groups?.monthName === undefined ? Number(groups?.month) : MONTHS.indexOf(groups.monthName.toLowerCase()) + 1;
+
+	const day = Number(groups?.day);
+	const date = new Date(Date.UTC(year, month - 1, day));
+
+	if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+		return null;
+	}
+
+	return date.toISOString().slice(0, 10);
+}
+
+// Every date written in the text, in any form ADR-0004 accepts, as ISO strings.
+function datesIn(text: string): string[] {
+	const dates: string[] = [];
+
+	for (const pattern of [ISO_DATE, MONTH_DAY_YEAR, DAY_MONTH_YEAR, US_DATE]) {
+		for (const match of text.matchAll(pattern)) {
+			const iso = toIso(match.groups);
+
+			if (iso !== null) {
+				dates.push(iso);
+			}
+		}
+	}
+
+	return dates;
+}
+
+function numbersIn(text: string): number[] {
+	return Array.from(text.matchAll(NUMBER_TOKEN), (match) => Number(match[0].replaceAll(",", "")));
+}
+
+// Turns the model's value into the stored canonical form, or null when it is not a
+// value of the field's type: money "6126.45", percent "4.2", number "24", date ISO.
+export function canonicalize(type: FieldType, raw: string): string | null {
+	const trimmed = raw.trim();
+
+	if (trimmed.length === 0) {
+		return null;
+	}
+
+	if (type === "string") {
+		return trimmed;
+	}
+
+	if (type === "date") {
+		return datesIn(trimmed)[0] ?? null;
+	}
+
+	const cleaned = trimmed.replaceAll(NUMBER_NOISE, "");
+
+	if (!PLAIN_NUMBER.test(cleaned)) {
+		return null;
+	}
+
+	return type === "money" ? Number(cleaned).toFixed(2) : String(Number(cleaned));
+}
+
+// Whether the canonical value can be read from its own evidence. Numbers compare as
+// whole numeric tokens, so `4` never passes on `4.2%` and `235` never on `$2,350.00`.
+export function valueInEvidence(type: FieldType, canonical: string, evidence: string): boolean {
+	if (type === "string") {
+		return normalize(evidence).text.toLowerCase().includes(normalize(canonical).text.toLowerCase());
+	}
+
+	if (type === "date") {
+		return datesIn(evidence).includes(canonical);
+	}
+
+	const target = Number(canonical);
+
+	return numbersIn(evidence).includes(target);
+}
