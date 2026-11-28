@@ -13,7 +13,7 @@ These are committed to `main` as files:
 - [x] **Contributor files.** [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) and [`SECURITY.md`](../SECURITY.md).
 - [x] **Issue and pull request templates.** [`.github/ISSUE_TEMPLATE/`](../.github/ISSUE_TEMPLATE) (blank issues are off, and security reports are routed to the private advisory form) and [`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md).
 - [x] **Ownership and updates.** [`.github/CODEOWNERS`](../.github/CODEOWNERS) and [`.github/dependabot.yml`](../.github/dependabot.yml) for npm and GitHub Actions.
-- [x] **Workflows.** [`ci.yml`](../.github/workflows/ci.yml) runs `pnpm check` and `pnpm test` on every push and pull request. [`e2e.yml`](../.github/workflows/e2e.yml) runs the Playwright suite by hand. Neither has been run on GitHub yet.
+- [x] **Workflows.** [`e2e.yml`](../.github/workflows/e2e.yml) runs the Playwright suite by hand. It has not been run on GitHub yet. There is no CI workflow: checks run locally through `lefthook`, and `pnpm check` and `pnpm test` are the gate.
 - [x] **Search and sharing.** [`robots.txt`](../apps/web/public/robots.txt) keeps crawlers out of `/api/` and `/documents/`. Signed-in pages carry `noindex`. The sign-in page has a title, description, Open Graph and Twitter card tags, and a web manifest.
 - [x] **Icons.** `favicon.svg`, `favicon.ico`, PNGs at 16, 32, 48, 180, 192 and 512 px, and `og-image.png` (1200 × 630), all in [`apps/web/public/`](../apps/web/public).
 
@@ -78,10 +78,6 @@ Save this as `protection.json`, then apply it:
 
 ```json
 {
-  "required_status_checks": {
-    "strict": true,
-    "contexts": ["Lint and types", "Unit and integration tests"]
-  },
   "enforce_admins": false,
   "required_pull_request_reviews": {
     "required_approving_review_count": 1,
@@ -97,7 +93,6 @@ Save this as `protection.json`, then apply it:
 gh api -X PUT repos/RIJUDEVx/paperless/branches/main/protection --input protection.json
 ```
 
-The two contexts are the names of the jobs in `ci.yml`. A check must have run at least once before GitHub lists it. Run the workflow on a pull request first.
 
 ### Settings the command line can't change
 
