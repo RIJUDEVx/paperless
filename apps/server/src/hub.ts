@@ -49,13 +49,22 @@ export function createHub(options: HubOptions) {
 
 	async function flush(): Promise<void> {
 		const ids = [...pending];
-		pending.clear();
 
 		if (ids.length === 0 || clients.size === 0) {
+			pending.clear();
+
 			return;
 		}
 
-		for (const document of await readModel.summaries(ids)) {
+		// Ids leave the pending set only once read, so a failed read is retried by the next
+		// change or fallback tick instead of being dropped.
+		const documents = await readModel.summaries(ids);
+
+		for (const id of ids) {
+			pending.delete(id);
+		}
+
+		for (const document of documents) {
 			const fingerprint = JSON.stringify(document);
 
 			if (lastSent.get(document.id) !== fingerprint) {
