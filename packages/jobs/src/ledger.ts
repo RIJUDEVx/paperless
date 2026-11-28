@@ -22,7 +22,8 @@ type ExtractionInput = {
 	bytes: Buffer;
 	parsed: ParsedPdf | null;
 	// A complete response an earlier attempt saved, and the attempt that made the call.
-	reusable: { attemptId: string; rawResponse: string } | null;
+	// With what produced it, which may not be what this worker is configured to ask.
+	reusable: { attemptId: string; rawResponse: string; provider: string | null; model: string | null } | null;
 };
 
 type Failure = {
@@ -198,7 +199,7 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 								gapReason: extracted.gapReason,
 								ambiguous: extracted.ambiguous,
 								locations: extracted.locations,
-								...matchPrevious(extracted, previous.get(extracted.field)),
+								...matchPrevious(extracted, previous.values.get(extracted.field), previous.texts),
 							})),
 						)
 						.returning({ id: value.id, previousValueId: value.previousValueId, changed: value.changed });
@@ -396,6 +397,8 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 			const [row] = await db
 				.select({
 					rawResponse: extractionAttempt.rawResponse,
+					provider: extractionAttempt.provider,
+					model: extractionAttempt.model,
 					reusable: extractionAttempt.responseReusable,
 					reusedFrom: extractionAttempt.reusedResponseFromAttemptId,
 					resumedFrom: extractionAttempt.resumedFromAttemptId,
@@ -404,7 +407,7 @@ export function createLedger(db: Database, options: { leaseSeconds?: number } = 
 				.where(eq(extractionAttempt.id, current));
 
 			if (row?.reusable === true && row.rawResponse !== null) {
-				return { attemptId: current, rawResponse: row.rawResponse };
+				return { attemptId: current, rawResponse: row.rawResponse, provider: row.provider, model: row.model };
 			}
 
 			current = row?.reusedFrom ?? row?.resumedFrom ?? null;

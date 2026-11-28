@@ -1,4 +1,6 @@
+import "varlock/auto-load";
 import { defineConfig, devices } from "@playwright/test";
+import { ENV } from "varlock/env";
 
 import { STORAGE_STATE } from "./test/global-setup.ts";
 
@@ -14,7 +16,7 @@ export default defineConfig({
 	expect: { timeout: 20_000 },
 	reporter: [["list"], ["html", { open: "never" }]],
 	use: {
-		baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001",
+		baseURL: ENV.E2E_BASE_URL,
 		storageState: STORAGE_STATE,
 		screenshot: "on",
 		trace: "retain-on-failure",

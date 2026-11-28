@@ -1,1 +1,1 @@
-export { ENV } from "./env";
+export { ENV } from "varlock/env";

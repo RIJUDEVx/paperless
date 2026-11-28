@@ -1,5 +1,7 @@
 # Evidence checks: whitespace-free verbatim match, then the value must be in its evidence
 
+_How a passing text value is stored is amended by [ADR-0006](./0006-unchanged-evidence-and-values-as-printed.md)._
+
 A value is kept only if two checks pass against its own version's stored parsed text. Otherwise it is stored as a gap with a reason.
 
 1. **Verbatim check.** Both the evidence and the parsed text are normalised: NFKC, non-breaking and thin spaces to a space, curly quotes to straight, en and em dashes to a hyphen, and then **all whitespace removed**. Lease clauses wrap mid-sentence, the invoice pads with runs of spaces, and pdf.js joins items with or without a space unpredictably. Collapsing whitespace would still miss these cases; removing it does not. The normalised text keeps a map back to raw offsets, so a match still locates on the page. No match gives the gap `evidence_not_verbatim`. More than one match keeps the value, flags it `ambiguous`, and stores every location (up to 5).

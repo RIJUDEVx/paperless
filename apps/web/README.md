@@ -37,13 +37,13 @@ The review UI: TanStack Start, React 19, Tailwind v4 and shadcn (base-lyra, squa
 
 ## Environment
 
-Declared with varlock in `src/env.ts` and `src/env.server.ts`:
+Declared with varlock in the root [.env.schema](../../.env.schema), read through `src/env.server.ts`:
 
 | Variable | Default | Use |
 |---|---|---|
 | `API_URL` | `http://localhost:3000` | Where the proxy sends `/api/*`. Read on the server only. Compose sets it. |
 
-`pnpm --filter web env:generate` regenerates the typed schema after you change it.
+`pnpm env:generate` regenerates the types after you change the schema.
 
 ## Layout
 
@@ -59,6 +59,7 @@ src/
     document-sort.ts sort keys, first direction, comparators
     list-search.ts  filter and sort in the URL
     attention.ts    which value to show first
+    highlight.ts    what the PDF viewer highlights
     progress.ts     gap and reviewed counts
     steps.ts        labels for extraction steps
     format.ts       document types, field labels, plurals
@@ -85,6 +86,5 @@ Run from the repo root (`pnpm dev:web` starts only this app):
 | `serve` | Serves the production build. |
 | `check-types` | Builds, then type-checks with `tsc`. |
 | `lint`, `fix` | Ultracite. |
-| `env:generate` | Regenerates the varlock types. |
 
 With `docker compose up` the app runs at <http://localhost:3001>. The end-to-end tests in [`apps/e2e`](../e2e/README.md) cover the screens above.

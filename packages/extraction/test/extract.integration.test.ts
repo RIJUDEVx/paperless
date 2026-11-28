@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 
-import { extractValues, ExtractionError, FIELDS, llmConfigFromEnv, parsePdf } from "@paperless/extraction";
+import { extractValues, ExtractionError, FIELDS, llmConfig, parsePdf } from "@paperless/extraction";
 import type { DocumentType, ExtractedValue, LlmConfig } from "@paperless/extraction";
 import { fixture, fixturesDir, startEmulator } from "@paperless/testkit";
 import type { Emulator } from "@paperless/testkit";
 import * as valibot from "valibot";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+// What the schema always provides.
+const BASE = { AI_BASE_URL: "http://localhost:4014", LLM_TIMEOUT_MS: 90_000 };
 
 function byField(values: ExtractedValue[]): Record<string, ExtractedValue> {
 	return Object.fromEntries(values.map((value) => [value.field, value]));
@@ -17,7 +20,7 @@ describe("extraction", () => {
 
 	beforeAll(async () => {
 		emulator = await startEmulator();
-		llm = llmConfigFromEnv({ AI_BASE_URL: emulator.origin });
+		llm = llmConfig({ ...BASE, AI_BASE_URL: emulator.origin });
 
 		return emulator.stop;
 	});
@@ -90,6 +93,103 @@ describe("extraction", () => {
 
 			expect(values.issue_date).toMatchObject({ value: "2025-09-14", ambiguous: true });
 			expect(values.issue_date?.locations).toHaveLength(2);
+		});
+	});
+
+	describe("providers", () => {
+		it.each([
+			{
+				env: { ANTHROPIC_API_KEY: "key" },
+				baseURL: "https://api.anthropic.com/v1",
+				path: "/v1/messages",
+				model: "claude-sonnet-5-5",
+			},
+			{
+				env: { OPENAI_API_KEY: "key" },
+				baseURL: "https://api.openai.com/v1",
+				path: "/v1/responses",
+				model: "gpt-6.2-sol",
+			},
+			{
+				env: { OPENCODE_API_KEY: "key", LLM_MODEL: "claude-sonnet-5-5" },
+				baseURL: "https://opencode.ai/inference/anthropic/v1",
+				path: "/v1/messages",
+				model: "claude-sonnet-5-5",
+			},
+			{
+				env: { OPENCODE_API_KEY: "key", LLM_MODEL: "gpt-6-luna" },
+				baseURL: "https://opencode.ai/inference/openai/v1",
+				path: "/v1/responses",
+				model: "gpt-6-luna",
+			},
+			{
+				env: { OPENCODE_API_KEY: "key" },
+				baseURL: "https://opencode.ai/inference/openai/v1",
+				path: "/v1/chat/completions",
+				model: "deepseek-v4.1-flash",
+			},
+		])("extracts the invoice with $env through $path", async ({ env, baseURL, path, model }) => {
+			const hosted = llmConfig({ ...BASE, ...env });
+			const parsed = await parsePdf(fixture("invoice-001.pdf"));
+			await emulator.reset();
+
+			const extraction = await extractValues({
+				parsed,
+				documentType: "invoice",
+				llm: { ...hosted, baseURL: `${emulator.origin}/v1` },
+			});
+
+			expect(hosted.baseURL).toBe(baseURL);
+			expect(byField(extraction.values).total_amount).toMatchObject({ value: "5230.29", gapKind: null });
+			expect(extraction.provider).toBe(hosted.provider);
+			await expect(emulator.calls()).resolves.toMatchObject([{ path, model }]);
+		});
+
+		it("sends OpenCode its key as a bearer token, and tells OpenAI not to store the document", async () => {
+			const fetched = vi.spyOn(globalThis, "fetch");
+			const parsed = await parsePdf(fixture("invoice-001.pdf"));
+
+			for (const env of [{ OPENCODE_API_KEY: "oc-key" }, { OPENAI_API_KEY: "oa-key" }]) {
+				const hosted = llmConfig({ ...BASE, ...env });
+				await extractValues({
+					parsed,
+					documentType: "invoice",
+					llm: { ...hosted, baseURL: `${emulator.origin}/v1` },
+				});
+			}
+
+			const [opencode, openai] = fetched.mock.calls.map(([, init]) => init);
+			vi.restoreAllMocks();
+
+			expect(new Headers(opencode?.headers).get("authorization")).toBe("Bearer oc-key");
+			expect(new Headers(opencode?.headers).get("x-opencode-session")).not.toBeNull();
+			expect(new Headers(openai?.headers).get("authorization")).toBe("Bearer oa-key");
+			expect(JSON.parse(valibot.parse(valibot.string(), openai?.body))).toMatchObject({
+				store: false,
+				text: { format: { type: "json_schema", strict: true } },
+			});
+		});
+
+		it("uses the emulator without a key, and the provider asked for by name among several keys", () => {
+			const keys = { ANTHROPIC_API_KEY: "a", OPENAI_API_KEY: "b", OPENCODE_API_KEY: "c" };
+
+			expect(llmConfig(BASE).provider).toBe("emulator");
+			expect(llmConfig({ ...BASE, LLM_EMULATOR: true, OPENAI_API_KEY: "" }).provider).toBe("emulator");
+			expect(llmConfig({ ...BASE, LLM_EMULATOR: false, OPENAI_API_KEY: "b" }).provider).toBe("openai");
+			expect(llmConfig({ ...BASE, ...keys }).provider).toBe("anthropic");
+			expect(llmConfig({ ...BASE, ...keys, LLM_PROVIDER: "opencode" })).toMatchObject({
+				provider: "opencode",
+				apiKey: "c",
+			});
+		});
+
+		it.each([
+			[{ LLM_EMULATOR: true, OPENAI_API_KEY: "b" }, /LLM_EMULATOR is true, but OPENAI_API_KEY is set/u],
+			[{ LLM_EMULATOR: true, LLM_PROVIDER: "openai" as const }, /LLM_EMULATOR is true, but LLM_PROVIDER is set/u],
+			[{ LLM_EMULATOR: false }, /LLM_EMULATOR is false, but no key is set/u],
+			[{ LLM_PROVIDER: "openai" as const, ANTHROPIC_API_KEY: "a" }, /OPENAI_API_KEY is not set/u],
+		])("refuses settings that contradict each other: %o", (env, message) => {
+			expect(() => llmConfig({ ...BASE, ...env })).toThrow(message);
 		});
 	});
 
@@ -168,6 +268,40 @@ describe("extraction", () => {
 			expect(values.invoice_number).toMatchObject({ value: null, gapKind: "evidence_not_verbatim" });
 		});
 
+		it("stores text as the document prints it, however the model capitalised or spaced it", async () => {
+			const parsed = await parsePdf(fixture("invoice-001.pdf"));
+
+			const recased = {
+				invoice_number: {
+					found: true,
+					value: "inv-2025-0847",
+					evidence: "Invoice Number: INV-2025-0847",
+					gap_reason: null,
+				},
+				issue_date: { found: false, value: null, evidence: null, gap_reason: "-" },
+				due_date: { found: false, value: null, evidence: null, gap_reason: "-" },
+				vendor_name: {
+					found: true,
+					value: "Meridian  Office Supplies Llc",
+					evidence: "MERIDIAN OFFICE SUPPLIES LLC\n482 Commerce Way, Suite 210",
+					gap_reason: null,
+				},
+				total_amount: { found: false, value: null, evidence: null, gap_reason: "-" },
+			};
+
+			await emulator.setRules([
+				{ id: "case", match: { textContains: "$5,230.29" }, reply: [{ type: "object", value: recased }] },
+			]);
+
+			const { values } = await extractValues({ parsed, documentType: "invoice", llm });
+
+			expect(byField(values).vendor_name).toMatchObject({
+				value: "MERIDIAN OFFICE SUPPLIES LLC",
+				llmValue: "Meridian  Office Supplies Llc",
+			});
+			expect(byField(values).invoice_number).toMatchObject({ value: "INV-2025-0847" });
+		});
+
 		it("fails a reply that leaves a field out as invalid output", async () => {
 			const parsed = await parsePdf(fixture("invoice-001.pdf"));
 			const value = answers("invoice", {});
@@ -234,7 +368,7 @@ describe("extraction", () => {
 				[{ id: "slow", match: { textContains: "$5,230.29" }, reply: [{ type: "text", text: "{}" }] }],
 				{ ttftMs: 2000 },
 			);
-			const impatient = llmConfigFromEnv({ AI_BASE_URL: emulator.origin, LLM_TIMEOUT_MS: "300" });
+			const impatient = llmConfig({ AI_BASE_URL: emulator.origin, LLM_TIMEOUT_MS: 300 });
 
 			await expect(extractValues({ parsed, documentType: "invoice", llm: impatient })).rejects.toMatchObject({
 				kind: "llm_timeout",

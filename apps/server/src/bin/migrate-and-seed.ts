@@ -1,12 +1,14 @@
+import "varlock/auto-load";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { createAuth, createReviewer } from "@paperless/auth";
 import { createDb } from "@paperless/db";
 import { migrateDatabase } from "@paperless/db/migrate";
-import { DOCUMENT_TYPES } from "@paperless/extraction";
+import { DOCUMENT_TYPES, llmConfig } from "@paperless/extraction";
 import { createLedger } from "@paperless/jobs";
 import * as v from "valibot";
+import { ENV } from "varlock/env";
 
 import { loadConfig } from "#/config.ts";
 
@@ -15,7 +17,7 @@ import { loadConfig } from "#/config.ts";
 // existing documents and the existing reviewer are left untouched. The seed only writes
 // rows; the server's and worker's sweepers enqueue the new attempts.
 
-const fixtures = fileURLToPath(new URL(process.env.FIXTURES_DIR ?? "../../../../fixtures/", import.meta.url));
+const fixtures = fileURLToPath(new URL(ENV.FIXTURES_DIR, import.meta.url));
 
 const manifest = v.array(
 	v.object({
@@ -26,7 +28,17 @@ const manifest = v.array(
 	}),
 );
 
-const config = loadConfig(process.env);
+// Fails `docker compose up` here, with the reason, rather than leaving a worker that
+// cannot start and documents that stay queued.
+try {
+	const llm = llmConfig(ENV);
+	process.stdout.write(`LLM: ${llm.provider} (${llm.model})\n`);
+} catch (error) {
+	process.stderr.write(`\nLLM settings: ${error instanceof Error ? error.message : String(error)}\n\n`);
+	process.exit(1);
+}
+
+const config = loadConfig();
 const db = createDb({ DATABASE_URL: config.DATABASE_URL });
 
 await migrateDatabase(db);
@@ -60,11 +72,11 @@ const auth = createAuth(
 );
 
 const created = await createReviewer(auth, {
-	email: config.DEMO_REVIEWER_EMAIL,
-	password: config.DEMO_REVIEWER_PASSWORD,
+	email: ENV.DEMO_REVIEWER_EMAIL,
+	password: ENV.DEMO_REVIEWER_PASSWORD,
 	name: "Demo Reviewer",
 });
 
-process.stdout.write(`reviewer ${config.DEMO_REVIEWER_EMAIL}: ${created ? "created" : "already exists"}\n`);
+process.stdout.write(`reviewer ${ENV.DEMO_REVIEWER_EMAIL}: ${created ? "created" : "already exists"}\n`);
 
 await db.$client.end();

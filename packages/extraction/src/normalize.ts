@@ -70,8 +70,28 @@ export function findEvidence(parsed: Normalized, evidence: string): { start: num
 	return ranges;
 }
 
-// Whether two pieces of evidence are the same passage, ignoring exactly what the verbatim
-// check ignores. Carry-over compares evidence this way, never by location (ADR-0005).
-export function sameEvidence(a: string | null, b: string | null): boolean {
-	return a === null || b === null ? a === b : normalize(a).text === normalize(b).text;
+type Quoted = { evidence: string | null; text: string };
+
+// Whether a value's evidence is unchanged between two versions (ADR-0006), ignoring exactly
+// what the verbatim check ignores and never looking at location. Either the quotes are the
+// same, or each one stands in both texts: the document kept both passages, and only the
+// model's choice of words to quote differs.
+export function sameEvidence(a: Quoted, b: Quoted): boolean {
+	if (a.evidence === null || b.evidence === null) {
+		return a.evidence === b.evidence;
+	}
+
+	const [quoteA, quoteB] = [normalize(a.evidence).text, normalize(b.evidence).text];
+
+	if (quoteA === quoteB) {
+		return true;
+	}
+
+	if (quoteA === "" || quoteB === "") {
+		return false;
+	}
+
+	const [textA, textB] = [normalize(a.text).text, normalize(b.text).text];
+
+	return [quoteA, quoteB].every((quote) => textA.includes(quote) && textB.includes(quote));
 }

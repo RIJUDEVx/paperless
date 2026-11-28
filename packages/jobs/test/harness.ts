@@ -2,7 +2,7 @@ import { once } from "node:events";
 
 import { startTestDatabase } from "@paperless/db/test-database";
 import type { TestDatabase } from "@paperless/db/test-database";
-import { llmConfigFromEnv } from "@paperless/extraction";
+import { llmConfig } from "@paperless/extraction";
 import { createLedger, createPublisher, createRunner, EVENTS_CHANNEL, parseEvent } from "@paperless/jobs";
 import type { ExtractionEvent, Ledger, Publisher, Runner } from "@paperless/jobs";
 import { fixture, startEmulator, startRedis } from "@paperless/testkit";
@@ -18,7 +18,7 @@ export type Harness = {
 	events: ExtractionEvent[];
 	// Resolves with the first event (already seen or yet to come) the predicate accepts.
 	nextEvent: (predicate: (event: ExtractionEvent) => boolean, timeoutMs?: number) => Promise<ExtractionEvent>;
-	runner: (overrides?: { ledger?: Ledger; heartbeatMs?: number }) => Runner;
+	runner: (overrides?: { ledger?: Ledger; heartbeatMs?: number; model?: string }) => Runner;
 	upload: (file?: string) => Promise<{ documentId: string; versionId: string; attemptId: string }>;
 	stop: () => Promise<void>;
 };
@@ -29,7 +29,7 @@ export async function startHarness(options: { leaseSeconds?: number } = {}): Pro
 	const [database, redis, emulator] = await Promise.all([startTestDatabase(), startRedis(), startEmulator()]);
 	const ledger = createLedger(database.db, { leaseSeconds: options.leaseSeconds ?? 2 });
 	const publisher = createPublisher(redis.url);
-	const llm = llmConfigFromEnv({ AI_BASE_URL: emulator.origin });
+	const llm = llmConfig({ AI_BASE_URL: emulator.origin, LLM_TIMEOUT_MS: 90_000 });
 	const subscriber = new Redis(redis.url);
 	const events: ExtractionEvent[] = [];
 	const bus = new EventTarget();
@@ -73,7 +73,7 @@ export async function startHarness(options: { leaseSeconds?: number } = {}): Pro
 			createRunner({
 				ledger: overrides.ledger ?? ledger,
 				publisher,
-				llm,
+				llm: { ...llm, model: overrides.model ?? llm.model },
 				workerId: "test-worker",
 				heartbeatMs: overrides.heartbeatMs ?? 500,
 			}),

@@ -290,3 +290,79 @@ describe("a new version that quotes a different passage for an unchanged value",
 		});
 	});
 });
+
+function answers(vendor: string, due: string, total: string) {
+	return {
+		invoice_number: {
+			found: true,
+			value: "INV-2025-0847",
+			evidence: "Invoice Number: INV-2025-0847",
+			gap_reason: null,
+		},
+		issue_date: { found: true, value: "2025-09-14", evidence: "Issue Date: 2025-09-14", gap_reason: null },
+		due_date: { found: true, value: due, evidence: `Due Date: ${due}`, gap_reason: null },
+		vendor_name: { found: true, value: "MERIDIAN OFFICE SUPPLIES LLC", evidence: vendor, gap_reason: null },
+		total_amount: { found: true, value: total, evidence: `Total Due: ${total}`, gap_reason: null },
+	};
+}
+
+// A real model quoted the vendor with its address line in version 1 and alone in version 2.
+// Both passages stand in both PDFs, so nothing the reviewer approved has changed (ADR-0006).
+describe("a new version that quotes less of the same unchanged passage", () => {
+	let server: ServerHarness;
+
+	beforeAll(async () => {
+		server = await startServer();
+
+		return server.stop;
+	});
+
+	it.each([
+		[
+			"longer in version 1",
+			"MERIDIAN OFFICE SUPPLIES LLC\n482 Commerce Way, Suite 210",
+			"MERIDIAN OFFICE SUPPLIES LLC",
+		],
+		[
+			"longer in version 2",
+			"MERIDIAN OFFICE SUPPLIES LLC",
+			"MERIDIAN OFFICE SUPPLIES LLC\n482 Commerce Way, Suite 210",
+		],
+	])("carries the review over, quoted %s", async (_case, before, after) => {
+		await server.emulator.setRules([
+			{
+				id: "v2",
+				match: { textContains: "$6,126.45" },
+				reply: [{ type: "object", value: answers(after, "2025-11-13", "$6,126.45") }],
+			},
+			{
+				id: "v1",
+				match: { textContains: "$5,230.29" },
+				reply: [{ type: "object", value: answers(before, "2025-10-14", "$5,230.29") }],
+			},
+		]);
+
+		const upload = await server.call("/documents", { method: "POST", body: pdfForm(fixture("invoice-001.pdf")) });
+		const created = v.parse(createdBody, await upload.json());
+		await extract(server, created.versionId);
+		const first = await getDocument(server, created.documentId);
+
+		for (const each of first.values) {
+			await reviewValue(server, each.id, { verdict: "approve" });
+		}
+
+		const second = await server.call(`/documents/${created.documentId}/versions`, {
+			method: "POST",
+			body: pdfForm(fixture("invoice-001.v2.pdf"), {}),
+		});
+
+		await extract(server, v.parse(createdBody, await second.json()).versionId);
+		const revised = await getDocument(server, created.documentId);
+
+		expect(byField(revised).vendor_name).toMatchObject({ status: "carried_over", evidence: after });
+		expect(revised.values.filter((each) => each.status === "pending").map((each) => each.field)).toStrictEqual([
+			"due_date",
+			"total_amount",
+		]);
+	});
+});

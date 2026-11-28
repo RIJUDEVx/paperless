@@ -1,5 +1,6 @@
-import { defineConfig } from "drizzle-kit";
 import "varlock/auto-load";
+import { defineConfig } from "drizzle-kit";
+import { ENV } from "varlock/env";
 
 export default defineConfig({
 	schema: "./src/schema/index.ts",
@@ -7,6 +8,6 @@ export default defineConfig({
 	dialect: "postgresql",
 	schemaFilter: ["public"],
 	dbCredentials: {
-		url: process.env.DATABASE_URL ?? "",
+		url: ENV.DATABASE_URL ?? "",
 	},
 });

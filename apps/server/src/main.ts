@@ -1,3 +1,4 @@
+import "varlock/auto-load";
 import { serve } from "@hono/node-server";
 import { createSweeper } from "@paperless/jobs";
 
@@ -9,7 +10,7 @@ function logError(error: Error): void {
 	process.stderr.write(`${JSON.stringify({ level: "error", service: "server", message: error.message })}\n`);
 }
 
-const config = loadConfig(process.env);
+const config = loadConfig();
 const deps = createServices(config, { onError: logError });
 const sweeper = createSweeper({ ledger: deps.ledger, queue: deps.queue, publisher: deps.publisher, onError: logError });
 const app = createApp(deps);

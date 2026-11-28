@@ -71,11 +71,11 @@ See [ADR-0001](../../docs/adr/0001-sse-redis-push-postgres-fallback.md).
 
 ## Configuration
 
-Read from the environment in `src/config.ts` (validated with valibot; empty values count as unset):
+Declared in the root [.env.schema](../../.env.schema), resolved by varlock, and read in `src/config.ts`. `pnpm env:check` shows what resolves:
 
 | Variable | Default | Use |
 |---|---|---|
-| `DATABASE_URL` | none, required | Postgres connection string. |
+| `DATABASE_URL` | a local Postgres; none in production | Postgres connection string. |
 | `REDIS_URL` | `redis://localhost:6379` | Redis for wake-ups and live events. |
 | `PORT` | `3000` | HTTP port. |
 | `HOST` | `0.0.0.0` | Bind address. |
@@ -87,7 +87,7 @@ Read from the environment in `src/config.ts` (validated with valibot; empty valu
 
 ## Commands
 
-- `src/bin/migrate-and-seed.ts` (`node apps/server/src/bin/migrate-and-seed.ts`) runs the migrations, then seeds version 1 of each fixture document and the demo reviewer. It is safe to run again: existing documents and the reviewer are left alone. The compose `migrate` service runs it on every `up`.
+- `src/bin/migrate-and-seed.ts` (`node apps/server/src/bin/migrate-and-seed.ts`) checks the LLM settings ([ADR-0007](../../docs/adr/0007-llm-settings-must-agree.md)), runs the migrations, then seeds version 1 of each fixture document and the demo reviewer. It is safe to run again: existing documents and the reviewer are left alone. The compose `migrate` service runs it on every `up`.
 
 Run from the repo root:
 
@@ -168,6 +168,7 @@ All three files are integration tests (`pnpm test:integration`). They start Post
 | | refuses to retry a failed earlier version once a newer one exists | Retry applies only to the latest version. |
 | | refuses a new version while the current one is still extracting | Uploading a new version during extraction is 409. |
 | a new version that quotes a different passage for an unchanged value | sends the value back to pending, beside its previous value and review | When the evidence changes, the value is not carried over, even if the value is the same. |
+| a new version that quotes less of the same unchanged passage | carries the review over, whichever version quoted more (×2) | A model quoting more or less of an unchanged passage doesn't reopen a review, and exactly the two changed values stay pending. |
 
 ### `test/seed.integration.test.ts`: migrate and seed
 
@@ -175,6 +176,7 @@ All three files are integration tests (`pnpm test:integration`). They start Post
 |---|---|
 | seeds version 1 of the three fixture documents and the demo reviewer | The database holds exactly 3 documents, 3 versions, 3 attempts and 1 user. |
 | changes nothing on a second run | The second run prints "already seeded", and the counts are unchanged. |
+| refuses a mistyped or contradictory setting by name, never printing a key | A bad value, two settings that contradict each other, or no database stops the command, names the setting, and shows no key. |
 
 ### Shared helpers
 

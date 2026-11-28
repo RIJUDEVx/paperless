@@ -4,9 +4,10 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 
 import type { Tx } from "#/fence.ts";
 
-// Carry-over (ADR-0005): a value of a new version keeps the previous version's review
+// Carry-over (ADR-0005, ADR-0006): a value of a new version keeps the previous version's review
 // only when its evidence and its value are both unchanged. Locations never count: the
-// revised invoice moves every line down, and an unchanged field must still carry over.
+// revised invoice moves every line down, and an unchanged field must still carry over. Nor
+// does how much of an unchanged passage the model happened to quote.
 
 type Comparable = {
 	field: string;
@@ -23,7 +24,12 @@ export type Match = {
 	changed: boolean | null;
 };
 
-export function matchPrevious(current: Comparable, previous: PreviousValue | undefined): Match {
+// `texts` are the two versions' own parsed texts.
+export function matchPrevious(
+	current: Comparable,
+	previous: PreviousValue | undefined,
+	texts: { current: string; previous: string },
+): Match {
 	if (previous === undefined) {
 		return { previousValueId: null, changed: null };
 	}
@@ -31,25 +37,37 @@ export function matchPrevious(current: Comparable, previous: PreviousValue | und
 	const unchanged =
 		current.value === previous.value &&
 		current.gapKind === previous.gapKind &&
-		sameEvidence(current.evidence, previous.evidence);
+		sameEvidence(
+			{ evidence: current.evidence, text: texts.current },
+			{ evidence: previous.evidence, text: texts.previous },
+		);
 
 	return { previousValueId: previous.id, changed: !unchanged };
 }
 
 // The values of the newest earlier version of the same document that was extracted, by
-// field: what a new version's values are compared with (ADR-0005).
-export async function previousValues(tx: Tx, versionId: string): Promise<Map<string, PreviousValue>> {
+// field, with both versions' texts: what a new version is compared with (ADR-0005).
+export async function previousValues(
+	tx: Tx,
+	versionId: string,
+): Promise<{ values: Map<string, PreviousValue>; texts: { current: string; previous: string } }> {
 	const [current] = await tx
-		.select({ documentId: documentVersion.documentId, number: documentVersion.number })
+		.select({
+			documentId: documentVersion.documentId,
+			number: documentVersion.number,
+			text: documentVersion.parsedText,
+		})
 		.from(documentVersion)
 		.where(eq(documentVersion.id, versionId));
 
+	const none = { values: new Map<string, PreviousValue>(), texts: { current: "", previous: "" } };
+
 	if (current === undefined) {
-		return new Map();
+		return none;
 	}
 
 	const [earlier] = await tx
-		.select({ id: documentVersion.id })
+		.select({ id: documentVersion.id, text: documentVersion.parsedText })
 		.from(documentVersion)
 		.where(
 			and(
@@ -62,7 +80,7 @@ export async function previousValues(tx: Tx, versionId: string): Promise<Map<str
 		.limit(1);
 
 	if (earlier === undefined) {
-		return new Map();
+		return none;
 	}
 
 	const rows = await tx
@@ -70,7 +88,10 @@ export async function previousValues(tx: Tx, versionId: string): Promise<Map<str
 		.from(value)
 		.where(eq(value.versionId, earlier.id));
 
-	return new Map(rows.map((row) => [row.field, row]));
+	return {
+		values: new Map(rows.map((row) => [row.field, row])),
+		texts: { current: current.text ?? "", previous: earlier.text ?? "" },
+	};
 }
 
 // Copies the latest review of each unchanged previous value onto its successor, marked as

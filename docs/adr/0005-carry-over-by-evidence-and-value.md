@@ -1,5 +1,7 @@
 # Carry-over: same evidence and same value, never location
 
+_What counts as the same passage is amended by [ADR-0006](./0006-unchanged-evidence-and-values-as-printed.md)._
+
 When a new version is extracted, each value is compared with the same field in the newest earlier version that was extracted. The earlier review carries over only when **both** of these hold:
 
 - **The evidence is the same passage**, compared the way the verbatim check compares it (ADR-0004): NFKC, folded quotes and dashes, all whitespace removed.

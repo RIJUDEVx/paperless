@@ -67,7 +67,7 @@ The exact passage of the version's parsed text a value was read from.
 _Avoid_: Quote, citation, snippet, source
 
 **Verbatim check**:
-The test that a value's evidence appears in its own version's parsed text, differing at most in whitespace. Failing it turns the value into a gap.
+The test that a value's evidence appears in its own version's parsed text, differing at most in whitespace and quote or dash style. Failing it turns the value into a gap.
 _Avoid_: Validation, hallucination check
 
 **Evidence location**:
@@ -109,11 +109,11 @@ An approval of a gap: the reviewer confirms the field really is absent from the 
 _Avoid_: Dismissal, ignore
 
 **Pending**:
-A value with no review yet, or whose evidence changed since the previous version.
+A value with no review yet, or whose evidence or value changed since the previous version.
 _Avoid_: Unreviewed, open, todo
 
 **Previous value**:
-For a value whose evidence changed in a new version, the earlier version's value and its review, shown beside it.
+For a value that changed in a new version, the earlier version's value and its review, shown beside it.
 _Avoid_: Old value, diff
 
 **Review progress**:
@@ -121,5 +121,5 @@ The counts of a version's values that are pending, approved, corrected, and carr
 _Avoid_: Progress (alone), stats
 
 **Carried over**:
-A value whose evidence is unchanged from the previous version, keeping that version's review.
+A value that, with its evidence, is unchanged from the previous version, keeping that version's review.
 _Avoid_: Inherited, copied, migrated

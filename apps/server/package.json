@@ -30,7 +30,8 @@
     "hono": "catalog:",
     "ioredis": "catalog:",
     "@paperless/extraction": "workspace:*",
-    "valibot": "catalog:"
+    "valibot": "catalog:",
+    "varlock": "catalog:"
   },
   "devDependencies": {
     "@paperless/config": "workspace:*",
@@ -38,5 +39,8 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "varlock": {
+    "loadPath": "../../"
   }
 }

@@ -1,6 +1,6 @@
 # Enhancements beyond the brief
 
-The core requirements are the brief's (R1–R34). Everything here goes beyond what the brief asks for. Core work comes first: if time runs short, these get cut before any R-row does.
+The core requirements are the brief's (R1–R34). Everything here goes beyond what the brief asks for. Core work comes first: if time runs short, these get cut before any R-row does. R, D and § numbers refer to the build plan, which is in the git history (`docs/plan/slice-1.md`).
 
 ## Built in slice 1 (decided, beyond the brief's minimum)
 
@@ -30,13 +30,18 @@ The core requirements are the brief's (R1–R34). Everything here goes beyond wh
 | Drag-and-drop upload with the type guessed from the file name, and client-side PDF and size checks | Fewer steps, and a wrong file is caught before it is sent | `upload-form.tsx` |
 | Document list filters (needs review, in progress, failed, reviewed) with counts, review progress bars, and a first-run empty state | Attention first, and a new reviewer knows what to do | `document-list.tsx` |
 | Sign-in page that shows what the review screen does, with the sample invoice | A first-time visitor understands the product before signing in | `sign-in-form.tsx` |
+| Earlier versions open in the UI, read-only, at a linkable URL | The brief only needs them queryable; a reviewer can now see what was approved before | `components/version/` |
+| Retry for an unreadable PDF, beside uploading a new one | A parse failure is retryable from the page, not only the API | `failed-panel.tsx` |
+| Anthropic, OpenAI and OpenCode, with settings that must agree | One key is enough, and a mismatch stops at once with its reason | [ADR-0007](./adr/0007-llm-settings-must-agree.md) |
+| Every setting in one schema, checked at startup | A typo fails by name instead of misbehaving later | `.env.schema`, varlock |
+| Carry-over that survives a real model quoting or capitalising differently | Exactly the changed values come back | [ADR-0006](./adr/0006-unchanged-evidence-and-values-as-printed.md) |
 
 ## Planned next (TODO, in rough priority)
 
 1. **Attempt history panel** per version: prompt, raw response, timings, model, error. Debugging without a database client.
 2. **Value filters** on the review screen: ambiguous, gaps, changed since the previous version.
 3. **Same-hash version dedupe**: a double-submitted identical PDF returns the existing version instead of creating v3. Plus an optional `Idempotency-Key` header on uploads.
-4. **Golden evals (`pnpm eval`)**, run against real providers and never in CI. Per-field accuracy, correct gaps, decoys passed over, cost and latency per configuration (Sonnet only, Haiku only, Haiku → Sonnet escalation), on the four fixtures plus altered copies (a value removed, a decoy added). Includes R22's exact two-field re-review. Results go into the README.
+4. **Golden evals (`pnpm eval`)**, run against real providers and never in CI. Per-field accuracy, correct gaps, decoys passed over, cost and latency per configuration (Claude, GPT and DeepSeek, and a cheap model escalating to a stronger one), on the four fixtures plus altered copies (a value removed, a decoy added). Includes R22's exact two-field re-review. Results go into the README.
 5. **System One models** (Jev via TypeSafe; the emulator already speaks its `/v1/systemone` route):
    - *Evidence check:* a yes/no question per kept value ("does this evidence state field F = V?") to catch a real quote attached to the wrong field. Its probability also orders the review queue.
    - *Document type classification:* a choice question over the three types, to suggest or check the uploader's pick.

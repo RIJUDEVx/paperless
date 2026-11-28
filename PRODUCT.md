@@ -33,7 +33,8 @@ Desktop browser review sessions. Documents arrive as one-page PDFs and are somet
 - **After a re-extraction**: carried-over values are distinguishable from newly pending ones, and a changed value shows its previous value and review beside it.
 - **Failure**: a `failed` document is visible and retryable.
 - Clarity matters more than polish.
-- Open decisions: whether a correction replaces the value or sits beside it as an annotation; whether the UI polls, streams, or refreshes on demand; what happens when a new version arrives while the previous one is still extracting.
+- **Earlier versions**: each opens read-only, with its own values, reviews and PDF.
+- **Decided**: a correction sits beside the value; the UI streams; a new version is rejected while the current one is extracting (reasons in the README).
 
 ## Evidence on Hand
 

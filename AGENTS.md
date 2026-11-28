@@ -31,6 +31,7 @@ Before calling work done:
 - **Root scripts only**: `pnpm check`, `pnpm fix`, `pnpm test` (or one tier: `pnpm test:unit`, `pnpm test:integration`), `pnpm test:e2e`, `pnpm build`, `pnpm db:*`. Each runs through Turbo, which caches it against the right inputs.
 - **Root cause**: a failing check gets fixed and re-run until green. A justified exception is a scoped entry in `oxlint.config.ts` `overrides` with its reason; `oxlint-disable`, `@ts-ignore`, and `any` need the user's yes first.
 - **Catalogs**: `catalogMode: strict`. A new dependency gets an entry in `pnpm-workspace.yaml` and `catalog:` in the manifest.
+- **Settings**: every environment variable is declared in the root `.env.schema` and read through `varlock/env`. Values go in a git-ignored `.env` or `.env.local`.
 - **`#/` imports**: a package names its own files through `#/` with the real extension (`#/lib/auth-client.ts`). TypeScript adds no extension to package.json `imports` targets.
 - **Generated files** (`routeTree.gen.ts`, `packages/db/src/schema/auth.ts`, `packages/db/src/migrations/`) change through their generator. Vendored code (`packages/ui/src/vendor/`) changes by re-pulling it from its registry.
 

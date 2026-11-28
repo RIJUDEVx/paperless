@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import * as v from "valibot";
+import { ENV } from "varlock/env";
 
 const compose = fileURLToPath(new URL("../../../docker-compose.yml", import.meta.url));
-const EMULATOR = process.env.E2E_EMULATOR_URL ?? "http://localhost:4014";
+const EMULATOR = ENV.E2E_EMULATOR_URL;
 export const FIXTURES = fileURLToPath(new URL("../../../fixtures/documents/", import.meta.url));
 
 // Restarts, stops or starts one compose service the way a grader would.
