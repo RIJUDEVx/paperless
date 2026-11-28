@@ -23,6 +23,8 @@ export { DOCUMENT_TYPES, FIELDS } from "#/fields.ts";
 
 export { sameEvidence } from "#/normalize.ts";
 
+export { canonicalize } from "#/value-check.ts";
+
 export type { DocumentType, FieldSpec, FieldType } from "#/fields.ts";
 
 export { llmConfigFromEnv } from "#/config.ts";

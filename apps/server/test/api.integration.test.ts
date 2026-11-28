@@ -9,6 +9,14 @@ import { pdfForm, startServer } from "./harness.ts";
 import type { ServerHarness } from "./harness.ts";
 import { documentReached, nextMatching, streamMessages } from "./sse.ts";
 
+async function postReview(server: ServerHarness, valueId: string, body: ReviewInput): Promise<Response> {
+	return await server.call(`/values/${valueId}/review`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
 const createdBody = v.object({ documentId: v.string(), versionId: v.string(), status: v.literal("queued") });
 
 type Created = v.InferOutput<typeof createdBody>;
@@ -235,6 +243,61 @@ describe("the API", () => {
 				review: { correctedValue: "4.3" },
 			});
 			expect(after.progress).toMatchObject({ pending: 4, approved: 1, corrected: 1, gaps: { absent: 1 } });
+		});
+	});
+
+	describe("reviews that change nothing", () => {
+		it("records a correction to the extracted value itself as an approval", async () => {
+			const document = await upload();
+			await extract(server, document);
+			const before = await getDocument(server, document.documentId);
+			const total = before.values.find((each) => each.field === "total_amount");
+
+			const response = await postReview(server, total?.id ?? "", {
+				verdict: "correct",
+				value: "$5,230.29",
+				note: "Checked",
+			});
+
+			const after = await getDocument(server, document.documentId);
+
+			await expect(response.json()).resolves.toStrictEqual({ ok: true, recorded: true, verdict: "approved" });
+			expect(after.values.find((each) => each.field === "total_amount")).toMatchObject({
+				status: "approved",
+				review: { verdict: "approved", correctedValue: null, note: "Checked" },
+			});
+		});
+
+		it("stores a correction in the field's canonical form", async () => {
+			const document = await upload();
+			await extract(server, document);
+			const before = await getDocument(server, document.documentId);
+			const total = before.values.find((each) => each.field === "total_amount");
+
+			await postReview(server, total?.id ?? "", { verdict: "correct", value: "$5,300" });
+			const after = await getDocument(server, document.documentId);
+
+			expect(after.values.find((each) => each.field === "total_amount")).toMatchObject({
+				status: "corrected",
+				review: { correctedValue: "5300.00" },
+			});
+		});
+
+		it("does not add a second, identical review to the value's history", async () => {
+			const document = await upload();
+			await extract(server, document);
+			const before = await getDocument(server, document.documentId);
+			const vendor = before.values.find((each) => each.field === "vendor_name");
+			const correction = { verdict: "correct", value: "Meridian Office Supplies LLC", note: "Title case" } as const;
+
+			const first = await postReview(server, vendor?.id ?? "", correction);
+			const repeat = await postReview(server, vendor?.id ?? "", correction);
+			const version = await server.client.versions[":id"].$get({ param: { id: document.versionId } });
+			const body = version.status === 200 ? await version.json() : null;
+
+			expect([first.status, repeat.status]).toStrictEqual([201, 200]);
+			await expect(repeat.json()).resolves.toStrictEqual({ ok: true, recorded: false, verdict: "corrected" });
+			expect(body?.values.find((each) => each.id === vendor?.id)?.history).toHaveLength(1);
 		});
 	});
 
