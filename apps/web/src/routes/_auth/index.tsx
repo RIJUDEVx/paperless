@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_auth/")({
 
 function DocumentsPage() {
 	return (
-		<main className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6">
+		<main className="mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6">
 			<UploadForm />
 			<DocumentList />
 		</main>

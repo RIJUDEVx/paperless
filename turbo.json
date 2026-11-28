@@ -17,11 +17,18 @@
 		"fixtures/**"
 	],
 	"globalEnv": [
+		"AI_BASE_URL",
+		"ANTHROPIC_API_KEY",
+		"API_URL",
 		"BETTER_AUTH_SECRET",
 		"BETTER_AUTH_URL",
 		"CI",
 		"DATABASE_URL",
+		"LLM_MODEL",
+		"LLM_TIMEOUT_MS",
 		"NODE_ENV",
+		"REDIS_URL",
+		"TRUSTED_ORIGINS",
 		"VERCEL",
 		"VERCEL_ENV",
 		"VERCEL_PROJECT_PRODUCTION_URL",
@@ -94,6 +101,14 @@
 		"transit": {
 			"dependsOn": ["^transit"],
 			"inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx", "!**/*.md"]
+		},
+
+		// Playwright against the full compose stack; never cached, because what it proves
+		// lives in containers Turbo cannot hash.
+		"test:e2e": {
+			"cache": false,
+			"description": "Browser tests against docker compose",
+			"passThroughEnv": ["DOCKER_HOST", "E2E_*"]
 		},
 
 		"dev": {

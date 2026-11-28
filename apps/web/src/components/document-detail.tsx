@@ -45,7 +45,7 @@ export default function DocumentDetail({ documentId }: { documentId: string }) {
 	const gaps = document.values.filter((value) => value.gap !== null).length;
 
 	return (
-		<main className="mx-auto grid w-full max-w-5xl gap-4 px-4 py-6">
+		<main className="mx-auto grid w-full max-w-5xl content-start gap-4 px-4 py-6">
 			<Link to="/" className="text-muted-foreground text-sm underline-offset-2 hover:underline">
 				← Documents
 			</Link>

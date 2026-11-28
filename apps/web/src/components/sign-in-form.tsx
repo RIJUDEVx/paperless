@@ -8,14 +8,10 @@ import { z } from "zod";
 
 import { authClient } from "#/lib/auth-client.ts";
 
-import Loader from "./loader";
-
 export default function SignInForm() {
 	const navigate = useNavigate({
 		from: "/",
 	});
-
-	const { isPending } = authClient.useSession();
 
 	const form = useForm({
 		// The seeded demo reviewer (README); change both in production.
@@ -49,10 +45,6 @@ export default function SignInForm() {
 			}),
 		},
 	});
-
-	if (isPending) {
-		return <Loader />;
-	}
 
 	return (
 		<div className="mx-auto mt-10 w-full max-w-md p-6">
