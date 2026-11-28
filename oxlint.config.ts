@@ -230,8 +230,14 @@ export default defineConfig({
 			// A package's `src/index.ts` is its interface: it re-exports the module's
 			// functions and the types callers need to use them. Splitting it into several
 			// entry points would scatter one module's interface across import paths.
+			// The server's `client.ts` is the same: the web app's one import of the API.
 			// Drizzle schema modules export one table per name for the same reason.
-			files: ["packages/*/src/index.ts", "packages/db/src/schema/index.ts", "packages/db/src/schema/domain.ts"],
+			files: [
+				"packages/*/src/index.ts",
+				"apps/server/src/client.ts",
+				"packages/db/src/schema/index.ts",
+				"packages/db/src/schema/domain.ts",
+			],
 			rules: { "landmines/max-exports-per-module": "off" },
 		},
 		{

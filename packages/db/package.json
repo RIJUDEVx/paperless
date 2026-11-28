@@ -5,7 +5,8 @@
     ".": "./src/index.ts",
     "./schema/auth": "./src/schema/auth.ts",
     "./test-database": "./test/database.ts",
-    "./domain": "./src/schema/domain.ts"
+    "./domain": "./src/schema/domain.ts",
+    "./migrate": "./src/migrate.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",

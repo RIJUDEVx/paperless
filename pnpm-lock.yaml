@@ -407,6 +407,9 @@ importers:
       '@paperless/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@paperless/extraction':
+        specifier: workspace:*
+        version: link:../../packages/extraction
       '@paperless/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
@@ -419,6 +422,9 @@ importers:
       ioredis:
         specifier: 'catalog:'
         version: 6.1.0
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@6.0.3)
     devDependencies:
       '@paperless/config':
         specifier: workspace:*
@@ -554,9 +560,6 @@ importers:
       '@paperless/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@paperless/testkit':
-        specifier: workspace:*
-        version: link:../../packages/testkit
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
