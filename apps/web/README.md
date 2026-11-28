@@ -21,6 +21,8 @@ The review UI: TanStack Start, React 19, Tailwind v4 and shadcn (base-lyra, squa
 - **Reviewed values** keep their card height. Approve and Correct appear only on pending values. The reviewer and note (or "in the previous version") show on the right.
 - **PDF** (`components/pdf-viewer.tsx`). pdf.js renders the page. The evidence boxes are stored as page fractions, so they stay put at any zoom. The first box scrolls into view. The viewer loads only on this page. On small screens it's replaced by **Open PDF**, which opens the file in a new tab.
 
+- **Earlier versions** (`components/version/`). Once a document has two versions, "Version 2 of 2" in the header opens any of them. An earlier version shows its own values, reviews, evidence and PDF, read-only. It is in the URL (`?version=1`), so it can be linked to and Back works.
+
 ### The document list
 
 - Sort by any column header. The first click uses that column's default direction, and a second click flips it. The default is most recently updated first. The sort and filter are kept in the URL (`lib/list-search.ts`, `lib/document-sort.ts`), so Back doesn't undo them.

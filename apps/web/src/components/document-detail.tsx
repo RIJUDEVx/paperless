@@ -1,25 +1,24 @@
-import type { DocumentView, ReviewProgress, VersionSummary } from "@paperless/server/client";
-import { buttonVariants } from "@paperless/ui/components/button";
+import type { DocumentView, ReviewProgress } from "@paperless/server/client";
 import { Skeleton } from "@paperless/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FileText } from "lucide-react";
 
 import { api, readError } from "#/lib/api.ts";
 import { firstByAttention } from "#/lib/attention.ts";
-import { fieldLabel, plural, typeLabel } from "#/lib/format.ts";
+import { plural } from "#/lib/format.ts";
+import { highlightOf } from "#/lib/highlight.ts";
 import { useLive } from "#/lib/live.ts";
 import { gapCount } from "#/lib/progress.ts";
-import { absoluteTime, relativeTime } from "#/lib/time.ts";
 
 import ExtractionProgress from "./extraction-progress.tsx";
 import FailedPanel from "./failed-panel.tsx";
-import ListLink from "./list-link.tsx";
 import NewVersionButton from "./new-version-button.tsx";
 import PdfViewer from "./pdf-viewer.tsx";
 import ReviewMeter from "./review-meter.tsx";
-import StatusBadge from "./status-badge.tsx";
 import ValueList from "./value-list.tsx";
+import EarlierVersion from "./version/earlier.tsx";
+import DocumentHeader from "./version/header.tsx";
+import ReviewLayout from "./version/layout.tsx";
 
 async function fetchDocument(documentId: string): Promise<DocumentView> {
 	const response = await api().documents[":id"].$get({ param: { id: documentId } });
@@ -74,62 +73,6 @@ function ProgressSummary({ progress }: { progress: ReviewProgress }) {
 	);
 }
 
-function DocumentHeader({
-	document,
-	version,
-	busy,
-}: {
-	document: DocumentView;
-	version: VersionSummary;
-	busy: boolean;
-}) {
-	return (
-		<div className="grid gap-4 px-5">
-			<nav aria-label="Breadcrumb" className="text-muted-foreground flex items-center gap-1 text-xs">
-				<ListLink className="hover:text-foreground transition-colors">Documents</ListLink>
-				<ChevronRight className="size-3" aria-hidden="true" />
-				<span className="truncate">{typeLabel(document.type)}</span>
-			</nav>
-			<header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-				<div className="grid min-w-0 gap-1.5">
-					<h1 className="text-xl font-semibold tracking-tight break-words">{document.title}</h1>
-					<p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm">
-						<StatusBadge version={version} />
-						<span aria-hidden="true">·</span>
-						<span>
-							Version {version.number}
-							{document.versions.length > 1 ? ` of ${document.versions.length}` : ""}
-						</span>
-						<span aria-hidden="true">·</span>
-						<span title={absoluteTime(version.updatedAt)}>updated {relativeTime(version.updatedAt)}</span>
-						{document.currentVersion.model === null ? null : (
-							<>
-								<span aria-hidden="true">·</span>
-								<span>
-									{document.currentVersion.provider} {document.currentVersion.model}
-								</span>
-							</>
-						)}
-					</p>
-				</div>
-				<div className="flex flex-wrap items-center gap-2">
-					{/* Narrow screens have no room for the viewer beside the values. */}
-					<a
-						href={`/api/versions/${version.id}/pdf`}
-						target="_blank"
-						rel="noreferrer"
-						className={buttonVariants({ variant: "ghost", className: "lg:hidden" })}
-					>
-						<FileText />
-						Open PDF
-					</a>
-					<NewVersionButton documentId={document.id} busy={busy} />
-				</div>
-			</header>
-		</div>
-	);
-}
-
 function DetailSkeleton() {
 	return (
 		<main className="grid gap-6 px-6 py-8 lg:grid-cols-2">
@@ -150,11 +93,16 @@ function DetailSkeleton() {
 export default function DocumentDetail({
 	documentId,
 	selectedId,
+	versionNumber,
 	onSelect,
+	onVersion,
 }: {
 	documentId: string;
 	selectedId: string | null;
+	// The version asked for in the URL; null means the current one.
+	versionNumber: number | null;
 	onSelect: (valueId: string) => void;
+	onVersion: (number: number | null) => void;
 }) {
 	const { documents, steps } = useLive();
 	const live = documents.get(documentId);
@@ -183,6 +131,27 @@ export default function DocumentDetail({
 		return <DetailSkeleton />;
 	}
 
+	const earlier = document.versions.find(
+		(each) => each.number === versionNumber && each.id !== document.currentVersion.id,
+	);
+
+	// The current version needs no number in the URL, so it stays current after an upload.
+	function openVersion(number: number): void {
+		onVersion(number === document?.currentVersion.number ? null : number);
+	}
+
+	if (earlier !== undefined) {
+		return (
+			<EarlierVersion
+				document={document}
+				entry={earlier}
+				selectedId={selectedId}
+				onSelect={onSelect}
+				onVersion={openVersion}
+			/>
+		);
+	}
+
 	const version = live?.currentVersion ?? document.currentVersion;
 	const busy = version.status === "queued" || version.status === "extracting";
 
@@ -195,51 +164,40 @@ export default function DocumentDetail({
 		? (document.values.find((each) => each.id === selectedId) ?? firstByAttention(document.values) ?? null)
 		: null;
 
-	const highlight =
-		selected === null
-			? null
-			: {
-					key: selected.id,
-					label: fieldLabel(selected.field).toLowerCase(),
-					boxes: selected.locations.flatMap((location) => location.boxes),
-				};
-
 	return (
-		<main className="grid min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-			<div className="grid min-w-0 content-start gap-6 pt-6 pb-16">
-				<DocumentHeader document={document} version={version} busy={busy} />
+		<ReviewLayout
+			viewer={<PdfViewer versionId={version.id} title={document.title} highlight={highlightOf(selected)} />}
+		>
+			<DocumentHeader
+				document={document}
+				version={version}
+				time={{ label: "updated", at: version.updatedAt }}
+				ran={document.currentVersion}
+				onVersion={openVersion}
+				action={<NewVersionButton documentId={document.id} busy={busy} />}
+			/>
 
-				{busy ? (
-					<div className="px-5">
-						<ExtractionProgress
-							status={version.status === "queued" ? "queued" : "extracting"}
-							step={steps.get(version.id)}
-						/>
-					</div>
-				) : null}
+			{busy ? (
+				<div className="px-5">
+					<ExtractionProgress
+						status={version.status === "queued" ? "queued" : "extracting"}
+						step={steps.get(version.id)}
+					/>
+				</div>
+			) : null}
 
-				{version.status === "failed" ? (
-					<div className="px-5">
-						<FailedPanel version={version} />
-					</div>
-				) : null}
+			{version.status === "failed" ? (
+				<div className="px-5">
+					<FailedPanel version={version} />
+				</div>
+			) : null}
 
-				{showValues ? (
-					<section aria-label="Review" className="grid gap-2">
-						<ProgressSummary progress={document.progress} />
-						<ValueList
-							key={version.id}
-							values={document.values}
-							selectedId={selected?.id ?? null}
-							onSelect={onSelect}
-						/>
-					</section>
-				) : null}
-			</div>
-
-			<aside className="border-l max-lg:hidden lg:sticky lg:top-12 lg:h-[calc(100svh-3rem)]">
-				<PdfViewer versionId={version.id} title={document.title} highlight={highlight} />
-			</aside>
-		</main>
+			{showValues ? (
+				<section aria-label="Review" className="grid gap-2">
+					<ProgressSummary progress={document.progress} />
+					<ValueList key={version.id} values={document.values} selectedId={selected?.id ?? null} onSelect={onSelect} />
+				</section>
+			) : null}
+		</ReviewLayout>
 	);
 }

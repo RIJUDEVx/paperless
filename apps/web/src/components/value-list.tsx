@@ -24,6 +24,9 @@ const STATUS = {
 	carried_over: { label: "carried over", style: "text-emerald-200", dot: "bg-emerald-400" },
 } as const;
 
+// A value nobody reviewed while its version was current; it no longer waits for anyone.
+const NOT_REVIEWED = { label: "not reviewed", style: "text-muted-foreground", dot: "bg-zinc-500" } as const;
+
 // The previous version's review in a few words; the current one already has its status.
 function previousReview(review: ValueView["review"]): string {
 	if (review === null) {
@@ -206,10 +209,13 @@ export default function ValueList({
 	values,
 	selectedId,
 	onSelect,
+	readOnly = false,
 }: {
 	values: ValueView[];
 	selectedId: string | null;
 	onSelect: (valueId: string) => void;
+	// An earlier version: its values and reviews can be read, not changed.
+	readOnly?: boolean;
 }) {
 	const [order, setOrder] = useState(() => byAttention(values).map((each) => each.id));
 
@@ -251,6 +257,8 @@ export default function ValueList({
 	const review = useReview(advance);
 	const busyId = review.isPending ? review.variables.valueId : null;
 
+	const canReview = !readOnly && busyId === null;
+
 	const keyboard = useCallback(
 		(element: HTMLElement | null) => {
 			if (element === null) {
@@ -274,10 +282,10 @@ export default function ValueList({
 						setCorrectingId(null);
 						onSelect(next.id);
 					}
-				} else if (key === "a" && busyId === null && selected.status === "pending") {
+				} else if (key === "a" && canReview && selected.status === "pending") {
 					event.preventDefault();
 					review.mutate({ valueId: selected.id, verdict: { verdict: "approve" } });
-				} else if (key === "c" && busyId === null) {
+				} else if (key === "c" && canReview) {
 					event.preventDefault();
 					setCorrectingId(selected.id);
 				} else if (key === "escape") {
@@ -291,7 +299,7 @@ export default function ValueList({
 				window.removeEventListener("keydown", onKey);
 			};
 		},
-		[ordered, selected, onSelect, review, busyId],
+		[ordered, selected, onSelect, review, canReview],
 	);
 
 	// Keeps the selected value on screen as the keyboard moves through the list.
@@ -344,6 +352,10 @@ export default function ValueList({
 			return { kind: "none" };
 		}
 
+		if (value.status === "pending" && readOnly) {
+			return { kind: "none" };
+		}
+
 		if (value.status === "pending") {
 			return { kind: "actions", actions: actions(value) };
 		}
@@ -384,7 +396,7 @@ export default function ValueList({
 		>
 			{ordered.map((value) => {
 				const isSelected = value.id === selected?.id;
-				const status = STATUS[value.status];
+				const status = readOnly && value.status === "pending" ? NOT_REVIEWED : STATUS[value.status];
 				const correcting = correctingId === value.id;
 
 				return (
@@ -409,7 +421,7 @@ export default function ValueList({
 								</button>
 							</h3>
 							<div className="relative flex shrink-0 items-center gap-3">
-								{value.status === "pending" || correcting ? null : (
+								{readOnly || value.status === "pending" || correcting ? null : (
 									<ReviseButton
 										value={value}
 										busy={busyId === value.id}
