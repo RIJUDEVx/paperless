@@ -1,6 +1,6 @@
 # paperless
 
-A PDF goes in, an LLM extracts the fields its type expects, each with a verbatim quote, and a reviewer approves or corrects every value. When a revised PDF arrives, only what changed comes back for review. This is the Lomi Labs take-home ([brief](https://github.com/Lomi-Labs/take-home-assignment/blob/main/README.md)); terms are in [GLOSSARY.md](./GLOSSARY.md).
+A PDF goes in, an LLM extracts the fields its type expects, each with a verbatim quote, and a reviewer approves or corrects every value. When a revised PDF arrives, only what changed comes back for review. Terms are in [GLOSSARY.md](./GLOSSARY.md).
 
 ## Run it
 
@@ -75,7 +75,7 @@ document → document_version → value → review
 | `FLUSHALL` | Only wake-ups are lost. The sweeper re-enqueues from Postgres. |
 | Redis down | Uploads still succeed and are enqueued when it is back. |
 
-## Decisions the brief left open
+## Decisions left open
 
 | Decision | Choice and why |
 |---|---|
@@ -110,4 +110,4 @@ The rest is in [docs/enhancements.md](./docs/enhancements.md).
 
 ## License
 
-[Apache 2.0](./LICENSE), for this project's code; `fixtures/` came with the brief. Not open to outside contributions.
+[Apache 2.0](./LICENSE), for this project's code; `fixtures/` ships with the project. Not open to outside contributions.
